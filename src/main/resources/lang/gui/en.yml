@@ -1,0 +1,308 @@
+# Every string the inventory menus show. MiniMessage formatted.
+# Lore keys may hold several lines with a YAML block scalar (|-).
+
+# --- Titles ---
+menu-main-title: "<dark_gray>Countries"
+menu-main-no-country-title: "<dark_gray>Countries"
+menu-info-title: "<dark_gray>{country}"
+menu-members-title: "<dark_gray>Members ({page}/{pages})"
+menu-invites-title: "<dark_gray>Your invites"
+menu-invite-picker-title: "<dark_gray>Invite a player ({page}/{pages})"
+menu-era-title: "<dark_gray>Era"
+menu-era-list-title: "<dark_gray>Era ladder ({page}/{pages})"
+menu-path-title: "<dark_gray>Path"
+menu-path-list-title: "<dark_gray>Paths ({page}/{pages})"
+menu-abilities-title: "<dark_gray>Abilities"
+menu-land-title: "<dark_gray>Land"
+menu-land-map-title: "<dark_gray>Land · {x}, {z}"
+menu-diplomacy-title: "<dark_gray>Diplomacy"
+menu-offers-title: "<dark_gray>Pending offers"
+menu-diplo-country-title: "<dark_gray>{country}"
+menu-country-list-title: "<dark_gray>Countries ({page}/{pages})"
+menu-allies-title: "<dark_gray>Allies ({page}/{pages})"
+menu-wars-title: "<dark_gray>Wars ({page}/{pages})"
+menu-confirm-title: "<dark_gray>Are you sure?"
+menu-admin-title: "<dark_gray>Countries · Admin"
+menu-admin-countries-title: "<dark_gray>Admin · Countries ({page}/{pages})"
+menu-admin-country-title: "<dark_gray>Admin · {country}"
+menu-admin-criteria-title: "<dark_gray>Criteria · {country}"
+
+# --- Navigation ---
+item-back-name: "<yellow>Back"
+item-close-name: "<red>Close"
+item-next-name: "<yellow>Next page"
+item-previous-name: "<yellow>Previous page"
+item-page-name: "<gray>Page <white>{page}</white>/<white>{pages}"
+
+# --- Main menu ---
+item-info-name: "<aqua>{country}"
+item-info-lore: |-
+  <gray>Leader: <white>{leader}
+  <gray>Era: <white>{era}
+  <gray>Path: <white>{path}
+  <gray>Members: <white>{members}
+  <gray>Land: <white>{chunks}/{limit} chunks
+item-info-diplomacy: |-
+  <gray>Allies: <white>{allies}
+  <gray>At war with: <white>{wars}
+item-members-name: "<aqua>Members"
+item-members-lore: |-
+  <gray>{members} member(s), <white>{online}</white> online
+  <gray>{trusted} with vault access
+  <yellow>Click to open the roster
+item-era-name: "<gold>Era: <white>{era}"
+item-era-lore: |-
+  <gray>Next: <white>{next}
+  <gray>Requirements met: <white>{met}/{total}
+  <yellow>Click for era progress
+item-path-name: "<light_purple>Path: <white>{path}"
+item-path-lore: |-
+  <gray>Tiers unlocked: <white>{unlocked}/{tiers}
+  <gray>Next tier: <white>{next}
+  <yellow>Click for the tier track
+item-land-name: "<green>Land"
+item-land-lore: |-
+  <gray>Claimed: <white>{chunks}/{limit} chunks
+  <yellow>Click to claim and map land
+item-vault-name: "<gold>Vault"
+item-vault-lore: |-
+  <gray>Pages: <white>{pages}
+  <gray>Access: <white>{access}
+  <yellow>Click to open
+vault-access-full: "deposit and withdraw"
+vault-access-deposit: "deposit only"
+item-vault-trusted-name: "<aqua>Members with access"
+item-diplomacy-name: "<aqua>Diplomacy"
+item-diplomacy-lore: |-
+  <gray>Allies: <white>{allies}
+  <gray>Wars: <white>{wars}
+  <gray>Pending offers: <white>{offers}
+item-abilities-name: "<light_purple>Abilities"
+item-abilities-lore: |-
+  <gray>Ready: <white>{ready}/{total}
+  <yellow>Click to use one
+item-countries-name: "<aqua>Countries"
+item-countries-lore: |-
+  <gray>{total} country/countries
+  <yellow>Click to browse
+item-admin-name: "<red>Admin"
+item-admin-lore: "<gray>Manage eras, paths and criteria"
+
+# --- Founding a country ---
+item-create-name: "<green>Found a country"
+item-create-lore: "<yellow>Click and type the name in chat"
+item-invites-name: "<aqua>Your invites"
+item-invites-lore: |-
+  <gray>Pending: <white>{invites}
+  <yellow>Click to answer them
+item-pending-invite-name: "<aqua>{player}"
+item-pending-invite-lore: "<yellow>Click to join their country"
+
+# --- Members ---
+item-member-name: "<aqua>{player}"
+member-role-leader: "<gold>Leader"
+member-role-trusted: "<aqua>Trusted"
+member-role-member: "<gray>Member"
+member-online: "<green>Online"
+member-offline: "<gray>Offline"
+member-click-trust: "<yellow>Click to grant vault access"
+member-click-untrust: "<yellow>Click to revoke vault access"
+item-invite-name: "<green>Invite a player"
+item-invite-lore: "<yellow>Click to pick an online player"
+item-invite-target-name: "<aqua>{player}"
+item-invite-target-lore: "<gray>World: <white>{world}"
+invite-pending: "<green>Invite already sent"
+invite-click: "<yellow>Click to invite"
+
+# --- Country sheet ---
+item-rename-name: "<yellow>Rename"
+item-rename-lore: "<yellow>Click and type the new name in chat"
+item-leave-name: "<gold>Leave"
+item-leave-lore: "<gray>You stop being a citizen"
+item-disband-name: "<red>Disband"
+item-disband-lore: "<gray>Deletes the country and its land"
+
+# --- Eras ---
+item-era-current-lore: |-
+  <gray>Your current era
+  <gray>Land: <white>{chunks}/{limit} chunks
+item-era-next-name: "<gold>Next: <white>{era}"
+item-era-next-lore: "<gray>Requirements met: <white>{met}/{total}"
+item-era-max-name: "<green>Final era reached"
+item-era-max-lore: "<gray>There is nothing left to ascend to"
+era-requirement-met: "<green>Met"
+era-requirement-unmet: "<red>{progress}"
+era-deposit-hint: "<yellow>Click to deposit what is missing"
+era-ascend-ready: "<green>Ascend to {era}"
+era-ascend-locked: "<red>{count} requirement(s) left"
+item-ascend-lore: "<gray>Only the leader may ascend"
+item-era-ladder-name: "<aqua>Era ladder"
+item-era-ladder-lore: "<yellow>Click to see every era"
+deposit-nothing: "<red>You are not carrying anything the vault still needs."
+era-list-current: "<green>Your current era"
+era-list-passed: "<gray>Already passed"
+era-list-locked: "<red>Not reached yet"
+era-list-chunks: "<gray>Land: <white>{base}</white> + <white>{per}</white> per member"
+era-list-requirements: "<gray>Requirements:"
+
+# --- Paths ---
+item-path-pick-name: "<light_purple>Choose a path"
+item-path-pick-lore: "<yellow>Click to see every path"
+item-path-list-name: "<aqua>All paths"
+item-path-list-lore: "<yellow>Click to compare them"
+item-path-next-name: "<gold>Next tier: <white>{tier}"
+item-path-next-lore: "<gray>Unlocks with the era it is keyed to"
+item-path-choose-name: "<green>Walk {path}"
+item-path-choose-lore: "<yellow>Click to choose this path"
+item-path-choose-locked: "<red>Your country already walks a path"
+path-current-yours: "<green>Your country's path"
+path-tier-unlocked: "<green>Unlocked in {era}"
+path-tier-locked: "<red>Unlocks in {era}"
+path-choose-final: "<red>This choice is final"
+path-list-tiers: "<gray>Tiers: <white>{tiers}"
+path-list-click: "<yellow>Click for details, shift-click to choose"
+path-effect-attribute: "<gray>- {attribute} <white>{amount}</white> <dark_gray>({scope})"
+path-effect-potion: "<gray>- {potion} <white>{level}</white> <dark_gray>({scope})"
+path-effect-damage: "<gray>- damage {kind} <white>x{multiplier}</white> <dark_gray>({scope})"
+path-effect-drops: "<gray>- drops <white>x{multiplier}</white> <dark_gray>({scope})"
+path-effect-claim-limit: "<gray>- <white>+{flat}</white> chunks, <white>+{per}</white> per member"
+path-effect-era-cost: "<gray>- era costs <white>x{multiplier}"
+path-effect-ability: "<gray>- ability: {ability} <dark_gray>({cooldown})"
+path-effect-any: "any block"
+scope-always: "always"
+
+# --- Abilities ---
+ability-effect: "<gray>{potion} <white>{level}</white> for <white>{seconds}s"
+ability-target-self: "<gray>Affects you"
+ability-target-nearby: "<gray>Affects citizens within <white>{radius}</white> blocks"
+ability-target-country: "<gray>Affects every online citizen"
+ability-cooldown-line: "<gray>Cooldown: <white>{time}"
+ability-scope: "<gray>Usable: <white>{scope}"
+ability-ready: "<green>Ready - click to use"
+ability-cooling: "<red>Ready in {time}"
+ability-out-of-scope: "<red>Cannot be used here"
+
+# --- Land ---
+item-land-summary-lore: |-
+  <gray>Claimed: <white>{chunks}/{limit} chunks
+  <gray>Era allowance: <white>{base}</white> + <white>{per}</white> per member
+  <gray>Path bonus: <white>+{bonus}
+item-land-here-lore: |-
+  <gray>You stand in <white>{world} {x}, {z}
+  <gray>Owner: <white>{owner}
+item-land-adjacent-lore: "<gray>New claims must touch your land"
+item-claim-name: "<green>Claim this chunk"
+item-claim-lore: "<yellow>Click to claim where you stand"
+item-unclaim-name: "<red>Release this chunk"
+item-unclaim-lore: "<yellow>Click to release where you stand"
+item-map-name: "<aqua>Chunk map"
+item-map-lore: "<yellow>Click to see the land around you"
+item-map-centre-name: "<aqua>Centre on me"
+item-map-centre-lore: "<yellow>Click to jump back to your chunk"
+item-map-legend-name: "<aqua>Legend"
+item-map-refresh-name: "<yellow>Refresh"
+item-map-chunk-name: "<white>{x}, {z}"
+item-map-chunk-lore: "<dark_gray>{world} {x}, {z}"
+item-map-you-are-here: "<green>You are here"
+land-chunk-own: "<green>Your land"
+land-chunk-ally: "<aqua>{country} <gray>(ally)"
+land-chunk-war: "<red>{country} <gray>(at war)"
+land-chunk-other: "<gold>{country}"
+land-chunk-wilderness: "<gray>Wilderness"
+land-click-claim: "<yellow>Click to claim"
+land-click-unclaim: "<yellow>Click to release"
+land-click-centre: "<yellow>Right click to centre here"
+
+# --- Diplomacy ---
+item-allies-name: "<aqua>Allies"
+item-allies-lore: |-
+  <gray>Allied countries: <white>{allies}
+  <yellow>Click to browse them
+item-wars-name: "<red>Wars"
+item-wars-lore: |-
+  <gray>Countries at war with you: <white>{wars}
+  <yellow>Click to browse them
+item-offers-name: "<gold>Pending offers"
+item-offers-lore: |-
+  <gray>Waiting for an answer: <white>{offers}
+  <yellow>Click to accept or ignore
+offer-ally: "<aqua>{country} offers an alliance"
+offer-peace: "<green>{country} offers peace"
+offer-click: "<yellow>Click to accept"
+diplo-relation-self: "<green>Your country"
+diplo-relation-ally: "<aqua>Ally"
+diplo-relation-war: "<red>At war"
+diplo-relation-neutral: "<gray>Neutral"
+diplo-action-ally-invite: "<aqua>Invite {country} to an alliance"
+diplo-action-ally-accept: "<green>Accept the alliance with {country}"
+diplo-action-ally-break: "<gold>Break the alliance with {country}"
+diplo-action-war: "<red>Declare war on {country}"
+diplo-action-peace-offer: "<green>Offer peace to {country}"
+diplo-action-peace-accept: "<green>Accept peace with {country}"
+item-ally-invite-lore: "<gray>Their leader has to accept"
+item-ally-accept-lore: "<gray>They already offered"
+item-ally-break-lore: "<gray>Ends the alliance for both sides"
+item-war-lore: "<gray>PvP opens on claimed land"
+item-peace-lore: "<gray>War ends once both sides agree"
+
+# --- Country list ---
+item-filter-name: "<aqua>Filter: <white>{filter}"
+item-filter-lore: "<yellow>Click to change"
+filter-all: "all"
+filter-allies: "allies"
+filter-wars: "wars"
+filter-neutral: "neutral"
+item-search-name: "<aqua>Search: <white>{search}"
+item-search-lore: "<yellow>Click to type, right click to clear"
+search-none: "none"
+
+# --- Confirmation ---
+confirm-yes: "<green>Confirm"
+confirm-no: "<red>Cancel"
+confirm-disband: "<red>{country} and all of its land will be gone."
+confirm-leave: "<red>You will leave {country}."
+confirm-war: "<red>You will be at war with {country}."
+confirm-ally-break: "<gold>Your alliance with {country} ends."
+confirm-path: "<red>{path} cannot be changed later."
+confirm-unclaim: "<gold>Chunk {x}, {z} goes back to wilderness."
+confirm-reload: "<gold>Reloads config, eras, paths and language files."
+
+# --- Admin ---
+item-admin-countries-name: "<aqua>Countries"
+item-admin-countries-lore: |-
+  <gray>{total} country/countries
+  <yellow>Click to manage one
+item-admin-eras-name: "<gold>Eras"
+item-admin-eras-lore: "<yellow>Click to view the ladder"
+item-admin-paths-name: "<light_purple>Paths"
+item-admin-paths-lore: "<yellow>Click to view every path"
+item-admin-reload-name: "<red>Reload"
+item-admin-reload-lore: "<gray>Re-reads every configuration file"
+item-admin-era-name: "<gold>Era: <white>{era}"
+item-admin-era-lore: "<yellow>Click to pick another era"
+item-admin-era-previous-name: "<yellow>Previous era"
+item-admin-era-next-name: "<yellow>Next era"
+item-admin-era-set-lore: "<yellow>Click to set this era"
+item-admin-path-name: "<light_purple>Path: <white>{path}"
+item-admin-path-lore: "<yellow>Click to set or clear the path"
+item-admin-path-set-lore: "<yellow>Click to set this path"
+item-admin-path-clear-name: "<red>Clear the path"
+item-admin-criteria-name: "<aqua>Admin criteria"
+item-admin-criteria-lore: "<yellow>Click to approve or revoke"
+item-admin-vault-name: "<gold>Open their vault"
+item-admin-vault-lore: "<gray>Same window the citizens use"
+criteria-complete: "<green>Approved"
+criteria-incomplete: "<red>Not approved"
+criteria-id: "<dark_gray>{id}"
+criteria-click-complete: "<yellow>Click to approve"
+criteria-click-revoke: "<yellow>Click to revoke"
+
+# --- Text input and errors ---
+input-name: "<yellow>Type the country name in chat, or <white>cancel</white>."
+input-search: "<yellow>Type part of a country name, or <white>cancel</white>."
+input-cancelled: "<red>Cancelled."
+input-timeout: "<red>Timed out."
+gui-disabled: "<red>The menu is disabled on this server."
+gui-no-permission: "<red>You don't have permission to open that menu."
+gui-country-gone: "<red>That country no longer exists."
+gui-not-leader: "<red>Only the leader can do that"

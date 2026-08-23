@@ -9,18 +9,22 @@ public final class Era {
     private final String id;
     private final int index;
     private final String display;
+    private final String icon;
     private final List<Requirement> requirements;
-    private final int baseChunkLimit;
-    private final int additionalChunksPerPlayer;
+    private final EraClaimLimit claimLimit;
+    private final EraDebuffs debuffs;
+    private final EraClasses classes;
 
-    public Era(String id, int index, String display, List<Requirement> requirements,
-               int baseChunkLimit, int additionalChunksPerPlayer) {
+    public Era(String id, int index, String display, String icon, List<Requirement> requirements,
+               EraClaimLimit claimLimit, EraDebuffs debuffs, EraClasses classes) {
         this.id = id;
         this.index = index;
         this.display = display;
+        this.icon = icon;
         this.requirements = requirements;
-        this.baseChunkLimit = baseChunkLimit;
-        this.additionalChunksPerPlayer = additionalChunksPerPlayer;
+        this.claimLimit = claimLimit;
+        this.debuffs = debuffs;
+        this.classes = classes;
     }
 
     public String getId() {
@@ -35,15 +39,37 @@ public final class Era {
         return display;
     }
 
+    /** Material name for the menu icon, or null to use the gui.yml default. */
+    public String getIcon() {
+        return icon;
+    }
+
     public List<Requirement> getRequirements() {
         return requirements;
     }
 
+    public EraClaimLimit getClaimLimit() {
+        return claimLimit;
+    }
+
+    /** False for the nomadic eras, which own no land at all. */
+    public boolean allowsClaiming() {
+        return claimLimit.allowed();
+    }
+
     public int getBaseChunkLimit() {
-        return baseChunkLimit;
+        return claimLimit.base();
     }
 
     public int getAdditionalChunksPerPlayer() {
-        return additionalChunksPerPlayer;
+        return claimLimit.perPlayer();
+    }
+
+    public EraDebuffs getDebuffs() {
+        return debuffs;
+    }
+
+    public EraClasses getClasses() {
+        return classes;
     }
 }

@@ -25,6 +25,8 @@ public final class Country {
     private long eraSince = System.currentTimeMillis();
     private String pathId;
     private long pathSince;
+    private long warBuffExpiresAt;
+    private long warDebuffExpiresAt;
 
     public Country(UUID id, String name, UUID leader) {
         this.id = id;
@@ -150,6 +152,24 @@ public final class Country {
     /** Ability id to the epoch millis it was last used. */
     public Map<String, Long> getAbilityCooldowns() {
         return abilityCooldowns;
+    }
+
+    /** Epoch millis the current war-win buff expires at; 0 or past means none is active. */
+    public long getWarBuffExpiresAt() {
+        return warBuffExpiresAt;
+    }
+
+    public void setWarBuffExpiresAt(long warBuffExpiresAt) {
+        this.warBuffExpiresAt = warBuffExpiresAt;
+    }
+
+    /** Epoch millis the current war-loss debuff expires at; 0 or past means none is active. */
+    public long getWarDebuffExpiresAt() {
+        return warDebuffExpiresAt;
+    }
+
+    public void setWarDebuffExpiresAt(long warDebuffExpiresAt) {
+        this.warDebuffExpiresAt = warDebuffExpiresAt;
     }
 
     public String getLeaderName() {

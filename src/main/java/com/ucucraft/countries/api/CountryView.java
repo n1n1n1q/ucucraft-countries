@@ -31,6 +31,15 @@ public interface CountryView {
     /** Epoch millis the country entered its current era. */
     long eraSince();
 
+    /** Skill class ids the country's era ladder has unlocked so far. */
+    Set<String> unlockedClasses();
+
+    /** Class level the current era caps players at, or -1 when no era sets a cap. */
+    int classLevelCap();
+
+    /** False in the nomadic eras, which own no land at all. */
+    boolean canClaim();
+
     /** Path id from paths.yml, or null when the country picked none. */
     String pathId();
 

@@ -1,0 +1,24 @@
+# Consequences applied once a war ends with a winner (surrender, or a timeout outcome
+# other than DRAW). Both sides get their own block; either can be left empty.
+
+win:
+  # How long the buff lasts, in seconds. 0 disables it.
+  duration-seconds: 3600
+  # Extra chunks the winning country may claim while the buff is active.
+  claim-limit-delta: 5
+  # Potion effects refreshed on the winning country's online players (see war.effect-interval-seconds).
+  player-effects:
+    - type: STRENGTH
+      amplifier: 0
+
+loss:
+  duration-seconds: 3600
+  # If true, the losing country's path buffs (paths.yml) stop applying while the debuff is active.
+  disable-path-buffs: true
+  # Chunks removed from the losing country's claim allowance while the debuff is active.
+  claim-limit-delta: -5
+  player-effects:
+    - type: WEAKNESS
+      amplifier: 1
+    - type: SLOWNESS
+      amplifier: 0

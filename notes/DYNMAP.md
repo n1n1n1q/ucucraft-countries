@@ -10,12 +10,29 @@ Fork used: `taranovegor/dynmap`, branch `feat/paper-26.1`
 (fork of `webbukkit/dynmap`, real dev, coherent commit history — reviewed
 before building).
 
+Our own fork: `annastasyshyn/dynmap` (fork of `taranovegor/dynmap`) — this
+is where local patches go. Cloned at `/Users/anya/UCUCRAFT/dynmap`.
+
+Branch layout, as of 2026-08-20:
+
+| Branch | On our fork | On taranovegor | `paper-helper-26x` |
+| --- | --- | --- | --- |
+| `v3.0` | yes | yes | no |
+| `feat/paper-26.1` | not yet | yes | yes |
+
+Only `feat/paper-26.1` can build a jar that runs on Paper 26.x — `v3.0`
+tops out at `bukkit-helper-121-11` and disables itself on load. Any patch
+meant for the live server has to land on `feat/paper-26.1`, so our fork
+needs that branch pulled in from upstream before patching.
+
 ## Option A: use the already-built jar
 
 A verified build already exists at:
 ```
-/Users/anya/UCUCRAFT/Dynmap-3.9-SNAPSHOT-spigot.jar
+/Users/anya/UCUCRAFT/ucucraft-countries/notes/Dynmap-3.9-SNAPSHOT-spigot.jar
 ```
+(the same jar is deployed at `ucucraft-countries/run/plugins/`; both copies
+are byte-identical, `md5 9a20c6c610e16917f1f1fde3c399281e`)
 Built from the fork branch above, tested live on Paper 26.2 (see
 `## Deploying` / `## Rendering` below for how to install and confirm it).
 Just copy it into your server's `plugins/` folder — skip straight to
@@ -91,6 +108,36 @@ independent knobs.
    ```
    Confirms `main: org.dynmap.bukkit.DynmapPlugin` and the version
    string.
+
+## Local patches
+
+Fixes we carry on our own fork on top of upstream.
+
+### Campfire modellist version predicate
+
+`DynmapCore/src/main/resources/models_1.txt`, line 1640:
+
+```diff
+-[1-14-]modellist:id=campfire,data=12,data=13,data=14,data=15,box=...
++[1.14-]modellist:id=campfire,data=12,data=13,data=14,data=15,box=...
+```
+
+One character. `[1-14-]` is not a valid version range, so the line was
+skipped and the campfire `data=12` modellist never registered; the
+`patchrotate` on line 1642 then had no model to rotate and logged this on
+**every** server start:
+
+```
+[dynmap] Invalid rotate error - line 1642 of file: models_1.txt
+```
+
+Bug is upstream in `webbukkit/dynmap` (present on both `v3.0` and
+`feat/paper-26.1`), not something the Paper 26.x fork introduced. Exactly
+one occurrence of the malformed predicate in the file, against 141 correct
+`[1.14-]` ones. Cosmetic — it only breaks one campfire orientation on the
+web map — but it is noise on every boot.
+
+The jar in `notes/` predates this patch, so it still logs the error.
 
 ## Deploying
 

@@ -59,6 +59,11 @@ public final class Messages {
         return YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
     }
 
+    /** True when the key exists in the language file or its bundled default. */
+    public boolean has(String key) {
+        return lang.getString(key) != null || (defaults != null && defaults.getString(key) != null);
+    }
+
     private String raw(String key) {
         String value = lang.getString(key);
         if (value == null && defaults != null) {

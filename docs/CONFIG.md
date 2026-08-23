@@ -7,7 +7,7 @@ the language files.
 | File | Holds |
 | --- | --- |
 | `config.yml` | Everything on this page. |
-| `eras.yml` | The era ladder, requirements, material gating, per-era chunk limits. |
+| `eras.yml` | The era ladder, requirements, existence gates, the quality gradient, class caps, per-era chunk limits. |
 | `paths.yml` | Paths, tiers, buffs — see [PATHS.md](PATHS.md). |
 | `lang/<language>.yml` | Country, claim, diplomacy and title texts. |
 | `lang/eras/<language>.yml` | Era, vault and admin texts. |
@@ -162,12 +162,14 @@ claim:
 **Allowance formula.** The era wins when it defines a limit:
 
 ```
-era.base-chunk-limit >= 0  ->  era.base-chunk-limit + era.additional-chunks-per-player × members
-otherwise                  ->  claim.base-limit      + claim.per-member-bonus          × members
+era.base-chunk-limit == none  ->  0, claiming is refused outright
+era.base-chunk-limit >= 0     ->  era.base-chunk-limit + era.additional-chunks-per-player × members
+otherwise                     ->  claim.base-limit     + claim.per-member-bonus           × members
 plus the path claim-limit buffs (flat + per-member × members)
 ```
 
-A base of `0` on either side means unlimited, and then path bonuses no longer matter. The
+A base of `0` on either side means unlimited, and then path bonuses no longer matter. An era
+with `base-chunk-limit: none` owns no land at all, whatever the fallback says. The
 shipped `eras.yml` defines a limit for every era, so the `claim.*` numbers act as a safety net
 for eras that leave `base-chunk-limit: -1`.
 

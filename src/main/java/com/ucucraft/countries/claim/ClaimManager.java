@@ -14,23 +14,27 @@ import com.ucucraft.countries.era.Era;
 import com.ucucraft.countries.era.EraRegistry;
 import com.ucucraft.countries.model.Country;
 import com.ucucraft.countries.path.PathRegistry;
+import com.ucucraft.countries.war.WarEffectManager;
 
 public final class ClaimManager {
 
-    public enum Result { OK, WORLD_DISABLED, ALREADY_OWNED, TAKEN, LIMIT_REACHED, NOT_ADJACENT, WILDERNESS, NOT_OWNER }
+    public enum Result { OK, WORLD_DISABLED, ERA_LOCKED, ALREADY_OWNED, TAKEN, LIMIT_REACHED, NOT_ADJACENT, WILDERNESS, NOT_OWNER }
 
     private final PluginConfig config;
     private final ClaimStorage storage;
     private final EraRegistry eras;
     private final PathRegistry paths;
+    private final WarEffectManager warEffects;
     private final Map<ChunkPos, UUID> owners = new HashMap<>();
     private final Map<UUID, Set<ChunkPos>> byCountry = new LinkedHashMap<>();
 
-    public ClaimManager(PluginConfig config, ClaimStorage storage, EraRegistry eras, PathRegistry paths) {
+    public ClaimManager(PluginConfig config, ClaimStorage storage, EraRegistry eras, PathRegistry paths,
+                        WarEffectManager warEffects) {
         this.config = config;
         this.storage = storage;
         this.eras = eras;
         this.paths = paths;
+        this.warEffects = warEffects;
     }
 
     public void load() {
@@ -64,9 +68,18 @@ public final class ClaimManager {
         return owners.size();
     }
 
+    /** False in the nomadic eras, which own no land at all. */
+    public boolean allowedInEra(Country country) {
+        Era era = eras.byIndex(country.getEraIndex());
+        return era == null || era.allowsClaiming();
+    }
+
     /** Chunk allowance of the country; {@link Integer#MAX_VALUE} when unlimited. */
     public int limit(Country country) {
         Era era = eras.byIndex(country.getEraIndex());
+        if (era != null && !era.allowsClaiming()) {
+            return 0;
+        }
         int base;
         int perPlayer;
 
@@ -86,12 +99,15 @@ public final class ClaimManager {
         }
 
         int playerBonus = perPlayer * country.getMembers().size();
-        return base + playerBonus + paths.claimBonus(country);
+        return base + playerBonus + paths.claimBonus(country) + warEffects.claimLimitDelta(country);
     }
 
     public Result claim(Country country, ChunkPos pos) {
         if (config.claimDisabledWorlds().contains(pos.world())) {
             return Result.WORLD_DISABLED;
+        }
+        if (!allowedInEra(country)) {
+            return Result.ERA_LOCKED;
         }
         UUID owner = owners.get(pos);
         if (country.getId().equals(owner)) {

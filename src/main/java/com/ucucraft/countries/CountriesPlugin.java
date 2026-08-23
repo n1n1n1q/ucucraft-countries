@@ -17,10 +17,17 @@ import com.ucucraft.countries.command.PathCommand;
 import com.ucucraft.countries.config.Messages;
 import com.ucucraft.countries.config.PluginConfig;
 import com.ucucraft.countries.era.EraGateListener;
+import com.ucucraft.countries.era.debuff.EraDebuffListener;
+import com.ucucraft.countries.era.debuff.EraDebuffNotifier;
+import com.ucucraft.countries.era.debuff.EraDebuffTask;
 import com.ucucraft.countries.hook.CountryPlaceholders;
 import com.ucucraft.countries.hook.DynmapHook;
+import com.ucucraft.countries.hook.TitlesHook;
 import com.ucucraft.countries.era.EraManager;
 import com.ucucraft.countries.era.EraRegistry;
+import com.ucucraft.countries.gui.GuiConfig;
+import com.ucucraft.countries.gui.MenuListener;
+import com.ucucraft.countries.gui.MenuRegistry;
 import com.ucucraft.countries.manager.CountryManager;
 import com.ucucraft.countries.manager.DiplomacyManager;
 import com.ucucraft.countries.manager.InviteManager;
@@ -30,12 +37,16 @@ import com.ucucraft.countries.path.PathDropListener;
 import com.ucucraft.countries.path.PathManager;
 import com.ucucraft.countries.path.PathRegistry;
 import com.ucucraft.countries.storage.CountryStorage;
-import com.ucucraft.countries.title.CountryAreaProvider;
-import com.ucucraft.titles.TitlesProvider;
-import com.ucucraft.titles.location.LocationTitleService;
+import com.ucucraft.countries.storage.WarStorage;
 import com.ucucraft.countries.vault.VaultListener;
 import com.ucucraft.countries.vault.VaultManager;
 import com.ucucraft.countries.vault.VaultStorage;
+import com.ucucraft.countries.war.FightManager;
+import com.ucucraft.countries.war.WarEffectManager;
+import com.ucucraft.countries.war.WarEffectRegistry;
+import com.ucucraft.countries.war.WarEffectTask;
+import com.ucucraft.countries.war.WarManager;
+import com.ucucraft.countries.war.WarPermissionGate;
 
 public final class CountriesPlugin extends JavaPlugin {
 
@@ -44,9 +55,10 @@ public final class CountriesPlugin extends JavaPlugin {
     private DiplomacyManager diplomacy;
     private VaultManager vaults;
     private ClaimManager claims;
+    private WarManager wars;
     private CountryPlaceholders placeholders;
     private DynmapHook dynmap;
-    private LocationTitleService locations;
+    private TitlesHook titles;
 
     @Override
     public void onEnable() {
@@ -64,6 +76,11 @@ public final class CountriesPlugin extends JavaPlugin {
         eraMessages.load(config.language(), config.eraPrefix());
         Messages pathMessages = new Messages(this, "lang/paths");
         pathMessages.load(config.language(), config.pathPrefix());
+        Messages guiMessages = new Messages(this, "lang/gui");
+        guiMessages.load(config.language(), config.guiPrefix());
+
+        GuiConfig guiConfig = new GuiConfig(this);
+        guiConfig.load();
 
         countries = new CountryManager(config, new CountryStorage(this));
         countries.load();
@@ -73,20 +90,28 @@ public final class CountriesPlugin extends JavaPlugin {
         vaults = new VaultManager(config, new VaultStorage(this));
         vaults.load();
 
+        WarEffectRegistry warEffectRegistry = new WarEffectRegistry(this);
+        warEffectRegistry.load();
+        WarEffectManager warEffects = new WarEffectManager(countries, warEffectRegistry);
+        wars = new WarManager(config, countries, new WarStorage(this), warEffects, messages);
+        wars.load();
+        FightManager fights = new FightManager(config, wars);
+        WarPermissionGate warGate = new WarPermissionGate(config, wars, fights);
+
         PathRegistry pathRegistry = new PathRegistry(this);
         EraRegistry registry = new EraRegistry(this, vaults, pathRegistry);
         registry.load();
         pathRegistry.load(registry);
 
-        claims = new ClaimManager(config, new ClaimStorage(this), registry, pathRegistry);
+        claims = new ClaimManager(config, new ClaimStorage(this), registry, pathRegistry, warEffects);
         claims.load();
 
         EraManager eras = new EraManager(registry, countries, eraMessages);
-        PathManager paths = new PathManager(pathRegistry, countries, claims, pathMessages);
+        PathManager paths = new PathManager(pathRegistry, countries, claims, config, warEffects, warGate, pathMessages);
         eras.setPaths(paths);
 
-        Services services = new Services(this, config, messages, eraMessages, pathMessages,
-                countries, invites, diplomacy, eras, paths, vaults, claims);
+        Services services = new Services(this, config, messages, eraMessages, pathMessages, guiMessages,
+                countries, invites, diplomacy, eras, paths, vaults, claims, guiConfig, wars, fights, warEffects, warGate);
 
         getServer().getServicesManager().register(CountriesAPI.class,
                 new CountriesAPIImpl(services), this, ServicePriority.Normal);
@@ -98,8 +123,26 @@ public final class CountriesPlugin extends JavaPlugin {
 
         VaultListener vaultListener = new VaultListener(services);
         getServer().getPluginManager().registerEvents(vaultListener, this);
+
+        MenuRegistry menus = new MenuRegistry(services, vaultListener);
+        services.setGui(menus);
+        getServer().getPluginManager().registerEvents(new MenuListener(menus), this);
+        getServer().getPluginManager().registerEvents(menus.input(), this);
+        long refresh = guiConfig.refreshIntervalTicks();
+        if (guiConfig.enabled() && refresh > 0) {
+            getServer().getScheduler().runTaskTimer(this, menus::tick, refresh, refresh);
+        }
         getServer().getPluginManager().registerEvents(new EraGateListener(services), this);
         getServer().getPluginManager().registerEvents(new ClaimProtectionListener(services), this);
+
+        if (eras.debuffsEnabled()) {
+            EraDebuffNotifier notifier = new EraDebuffNotifier(eras, eraMessages);
+            getServer().getPluginManager().registerEvents(notifier, this);
+            getServer().getPluginManager().registerEvents(new EraDebuffListener(eras, notifier), this);
+            long debuffInterval = eras.debuffRefreshTicks();
+            getServer().getScheduler().runTaskTimer(this, new EraDebuffTask(this, eras),
+                    debuffInterval, debuffInterval);
+        }
 
         if (paths.enabled()) {
             getServer().getPluginManager().registerEvents(new PathCombatListener(paths, countries), this);
@@ -109,11 +152,9 @@ public final class CountriesPlugin extends JavaPlugin {
                     new PathBuffTask(this, paths, countries), buffInterval, buffInterval);
         }
 
-        locations = getServer().getPluginManager().isPluginEnabled("Titles")
-                ? TitlesProvider.locations() : null;
-        if (locations != null) {
-            locations.register(this, new CountryAreaProvider(services));
-        } else {
+        titles = new TitlesHook(services);
+        if (!titles.enable(this)) {
+            titles = null;
             getLogger().info("Titles plugin not found; location titles are disabled.");
         }
 
@@ -127,6 +168,14 @@ public final class CountriesPlugin extends JavaPlugin {
             invites.sweep();
             diplomacy.sweep();
         }, sweep, sweep);
+
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            wars.checkExpirations();
+            fights.tick();
+        }, 20L, 20L);
+        long effectInterval = config.warEffectIntervalSeconds() * 20L;
+        getServer().getScheduler().runTaskTimer(this,
+                new WarEffectTask(config, warEffects, countries), effectInterval, effectInterval);
 
         if (config.dynmapEnabled()) {
             DynmapHook hook = new DynmapHook(services);
@@ -148,8 +197,8 @@ public final class CountriesPlugin extends JavaPlugin {
         if (dynmap != null) {
             dynmap.disable();
         }
-        if (locations != null) {
-            locations.unregister(this);
+        if (titles != null) {
+            titles.disable(this);
         }
         getServer().getServicesManager().unregisterAll(this);
         if (countries != null) {
@@ -160,6 +209,9 @@ public final class CountriesPlugin extends JavaPlugin {
         }
         if (claims != null) {
             claims.save();
+        }
+        if (wars != null) {
+            wars.save();
         }
         if (invites != null) {
             invites.clear();

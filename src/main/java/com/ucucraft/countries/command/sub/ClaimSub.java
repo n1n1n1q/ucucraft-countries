@@ -36,6 +36,7 @@ public final class ClaimSub implements SubCommand {
                     "used", String.valueOf(services.claims.count(country.getId())),
                     "limit", Claims.limitText(services, services.claims.limit(country)));
             case WORLD_DISABLED -> services.messages.send(player, "claim-world-disabled", "world", pos.world());
+            case ERA_LOCKED -> Claims.reportEraLocked(services, player);
             case ALREADY_OWNED -> services.messages.send(player, "claim-already-owned");
             case TAKEN -> services.messages.send(player, "claim-taken",
                     "country", Claims.ownerName(services, services.claims.ownerOf(pos)));

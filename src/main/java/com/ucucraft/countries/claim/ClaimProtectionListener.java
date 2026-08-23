@@ -12,6 +12,7 @@ import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Hanging;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
@@ -61,12 +62,26 @@ public final class ClaimProtectionListener implements Listener {
     }
 
     private boolean blocked(Player player, Block block) {
+        return blocked(player, block, null);
+    }
+
+    /** flag is a war.permissions.* key (e.g. "build", "containers"); null means no war override applies. */
+    private boolean blocked(Player player, Block block, String flag) {
         Country owner = restrictedOwner(player, ChunkPos.of(block.getLocation()));
         if (owner == null) {
             return false;
         }
+        if (flag != null && overridden(owner, player, flag)) {
+            return false;
+        }
         notify(player, owner, "claim-protected");
         return true;
+    }
+
+    private boolean overridden(Country owner, Player player, String flag) {
+        Country actor = services.countries.getByPlayer(player.getUniqueId());
+        Boolean permission = actor != null ? services.warGate.permission(owner.getId(), actor.getId(), flag) : null;
+        return permission != null && permission;
     }
 
     private void notify(Player player, Country owner, String key) {
@@ -85,7 +100,7 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionBuild()) {
             return;
         }
-        if (blocked(event.getPlayer(), event.getBlock())) {
+        if (blocked(event.getPlayer(), event.getBlock(), "build")) {
             event.setCancelled(true);
         }
     }
@@ -95,7 +110,7 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionBuild()) {
             return;
         }
-        if (blocked(event.getPlayer(), event.getBlock())) {
+        if (blocked(event.getPlayer(), event.getBlock(), "build")) {
             event.setCancelled(true);
         }
     }
@@ -121,7 +136,7 @@ public final class ClaimProtectionListener implements Listener {
                 || !isProtectedInteraction(event.getClickedBlock())) {
             return;
         }
-        if (blocked(event.getPlayer(), event.getClickedBlock())) {
+        if (blocked(event.getPlayer(), event.getClickedBlock(), "containers")) {
             event.setCancelled(true);
         }
     }
@@ -151,7 +166,7 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionBuild() || !(event.getRemover() instanceof Player player)) {
             return;
         }
-        if (blocked(player, event.getEntity().getLocation().getBlock())) {
+        if (blocked(player, event.getEntity().getLocation().getBlock(), "build")) {
             event.setCancelled(true);
         }
     }
@@ -161,7 +176,8 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionExplosions()) {
             return;
         }
-        event.blockList().removeIf(block -> services.claims.ownerOf(ChunkPos.of(block.getLocation())) != null);
+        Country actor = explosionActor(event.getEntity());
+        event.blockList().removeIf(block -> explosionBlocked(block, actor));
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -169,7 +185,24 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionExplosions()) {
             return;
         }
-        event.blockList().removeIf(block -> services.claims.ownerOf(ChunkPos.of(block.getLocation())) != null);
+        event.blockList().removeIf(block -> explosionBlocked(block, null));
+    }
+
+    /** Player who lit the TNT, when known; explosions with no known actor never get a war override. */
+    private Country explosionActor(Entity entity) {
+        if (entity instanceof TNTPrimed tnt && tnt.getSource() instanceof Player player) {
+            return services.countries.getByPlayer(player.getUniqueId());
+        }
+        return null;
+    }
+
+    private boolean explosionBlocked(Block block, Country actor) {
+        UUID ownerId = services.claims.ownerOf(ChunkPos.of(block.getLocation()));
+        if (ownerId == null) {
+            return false;
+        }
+        Boolean permission = actor != null ? services.warGate.permission(ownerId, actor.getId(), "explosions") : null;
+        return permission == null || !permission;
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -249,12 +282,19 @@ public final class ClaimProtectionListener implements Listener {
             return;
         }
 
-        String mode = services.config.claimPvpMode();
-        boolean allowed = switch (mode) {
-            case "always-allowed" -> true;
-            case "always-blocked" -> false;
-            default -> owner != null && attackerCountry != null && owner.isAtWar(attackerCountry.getId());
-        };
+        Boolean override = owner != null && attackerCountry != null
+                ? services.warGate.permission(owner.getId(), attackerCountry.getId(), "pvp") : null;
+        boolean allowed;
+        if (override != null) {
+            allowed = override;
+        } else {
+            String mode = services.config.claimPvpMode();
+            allowed = switch (mode) {
+                case "always-allowed" -> true;
+                case "always-blocked" -> false;
+                default -> owner != null && attackerCountry != null && owner.isAtWar(attackerCountry.getId());
+            };
+        }
         if (!allowed) {
             event.setCancelled(true);
             notify(attacker, owner, "claim-protected-pvp");

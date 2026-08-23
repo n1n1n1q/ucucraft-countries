@@ -79,6 +79,21 @@ final class CountryViewImpl implements CountryView {
     }
 
     @Override
+    public Set<String> unlockedClasses() {
+        return Collections.unmodifiableSet(services.eras.unlockedClasses(country));
+    }
+
+    @Override
+    public int classLevelCap() {
+        return services.eras.classLevelCap(country);
+    }
+
+    @Override
+    public boolean canClaim() {
+        return services.claims.allowedInEra(country);
+    }
+
+    @Override
     public String pathId() {
         return country.getPathId();
     }

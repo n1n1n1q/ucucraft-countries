@@ -1,0 +1,247 @@
+# Inventory menus: sizes, slots and icons. Texts live in lang/gui/<language>.yml.
+# Every key is optional - anything left out falls back to the value shown here.
+
+settings:
+  enabled: true
+  # /country with no arguments opens the menu instead of printing the chat help.
+  open-on-bare-command: true
+  # Seconds a chat input prompt (country name, search) stays open.
+  input-timeout-seconds: 30
+  # Redraw interval for menus with live values (ability cooldowns, offers). 0 disables it.
+  refresh-interval-ticks: 20
+  # Show a back button instead of a close button whenever a menu has a parent.
+  back-button: true
+  # Menu icons are decoration, so hide vanilla's "When in Main Hand: 9 Attack Damage"
+  # block that tools and weapons carry. Set to false to let it show.
+  hide-item-attributes: true
+  sounds:
+    click: "minecraft:ui.button.click"
+    success: "minecraft:entity.experience_orb.pickup"
+    error: "minecraft:block.note_block.bass"
+    volume: 1.0
+    pitch: 1.0
+  filler:
+    enabled: true
+    material: GRAY_STAINED_GLASS_PANE
+
+defaults:
+  # Used when eras.yml / paths.yml define no icon of their own.
+  era-icon: AMETHYST_SHARD
+  path-icon: COMPASS
+  ability-icon: BLAZE_POWDER
+  country-icon: WHITE_BANNER
+  # Navigation buttons shared by every paginated menu. "column" is 0-8 on the bottom row,
+  # so the same value works for a 3-row and a 6-row menu. A menu may pin one to an absolute
+  # slot with items.<name>.slot in its own section below.
+  nav:
+    previous: { column: 0, material: ARROW }
+    next: { column: 8, material: ARROW }
+    page: { column: 4, material: PAPER }
+    back: { column: 3, material: ARROW }
+    close: { material: BARRIER }
+
+menus:
+  main:
+    rows: 6
+    items:
+      info: { slot: 10, material: WHITE_BANNER }
+      members: { slot: 12, material: PLAYER_HEAD }
+      era: { slot: 14, material: CLOCK }
+      path: { slot: 16, material: COMPASS }
+      land: { slot: 28, material: GRASS_BLOCK }
+      vault: { slot: 30, material: CHEST }
+      diplomacy: { slot: 32, material: BELL }
+      abilities: { slot: 34, material: BLAZE_POWDER }
+      countries: { slot: 45, material: BOOK }
+      close: { slot: 49, material: BARRIER }
+      admin: { slot: 53, material: COMMAND_BLOCK }
+
+  main-no-country:
+    rows: 3
+    items:
+      create: { slot: 11, material: WRITABLE_BOOK }
+      invites: { slot: 13, material: PAPER }
+      countries: { slot: 15, material: BOOK }
+      close: { slot: 22, material: BARRIER }
+      admin: { slot: 26, material: COMMAND_BLOCK }
+
+  info:
+    rows: 3
+    items:
+      summary: { slot: 4, material: WHITE_BANNER }
+      rename: { slot: 19, material: NAME_TAG }
+      invite: { slot: 21, material: PLAYER_HEAD }
+      leave: { slot: 23, material: OAK_DOOR }
+      disband: { slot: 25, material: TNT }
+      diplomacy: { slot: 22, material: BELL }
+      back: { slot: 26 }
+
+  members:
+    rows: 6
+    items:
+      invite: { slot: 50, material: PLAYER_HEAD }
+
+  invites:
+    rows: 3
+
+  invite-picker:
+    rows: 6
+
+  era:
+    rows: 6
+    # Clicking a resource requirement moves the missing items from your inventory.
+    deposit-on-click: true
+    # Hide the ascend button when eras.yml advances countries automatically.
+    hide-ascend-on-auto: false
+    requirement-slots: [28, 29, 30, 31, 32, 33, 34]
+    requirement-icons:
+      statistic: PAPER
+      time_in_era: CLOCK
+      members: PLAYER_HEAD
+      admin: WRITTEN_BOOK
+    items:
+      current: { slot: 4, material: AMETHYST_SHARD }
+      next: { slot: 13, material: AMETHYST_CLUSTER }
+      ascend: { slot: 40, material: LIME_DYE, locked-material: GRAY_DYE }
+      ladder: { slot: 45, material: BOOK }
+      back: { slot: 49 }
+
+  era-list:
+    rows: 6
+    # Five across, then three centred beneath. Filled in list order, so this matches
+    # eras.yml 0-7: paleolithic..bronze on top, iron..netherite below.
+    # An exact fit: a ninth era would start a second page, so widen this list if you add one.
+    content-slots: [11, 12, 13, 14, 15,
+                        21, 22, 23]
+    # Show every era's own icon, including ones not reached yet, so the ladder reads as a
+    # preview. Set to false to fall back to the 'locked' item below for unreached eras.
+    show-locked-icons: true
+    # Mark every era the country already holds with the enchanted glint. Set to false to
+    # glint only the current era.
+    glow-obtained: true
+    items:
+      locked: { material: GRAY_STAINED_GLASS_PANE }
+
+  path:
+    rows: 6
+    tier-slots: [19, 20, 21, 22, 23, 24, 25]
+    items:
+      header: { slot: 4, material: COMPASS }
+      pick: { slot: 22, material: COMPASS }
+      tier-unlocked: { material: LIME_DYE }
+      tier-locked: { material: GRAY_DYE }
+      abilities: { slot: 40, material: BLAZE_POWDER }
+      next: { slot: 38, material: CLOCK }
+      choose: { slot: 40, material: LIME_CONCRETE, locked-material: GRAY_CONCRETE }
+      list: { slot: 45, material: BOOK }
+      back: { slot: 49 }
+
+  path-list:
+    rows: 6
+    items:
+      clear: { material: BARRIER }
+
+  abilities:
+    rows: 3
+    items:
+      cooling: { material: GRAY_DYE }
+      unavailable: { material: BARRIER }
+      # Bottom row of a 3-row menu is 18-26; leave it out to use the shared column.
+      back: { slot: 21 }
+
+  land:
+    rows: 6
+    # Ask for confirmation before releasing the chunk you stand in.
+    confirm-unclaim: false
+    items:
+      summary: { slot: 4, material: GRASS_BLOCK }
+      claim: { slot: 20, material: GRASS_BLOCK }
+      map: { slot: 22, material: FILLED_MAP }
+      unclaim: { slot: 24, material: BARRIER }
+      back: { slot: 49 }
+
+  land-map:
+    rows: 6
+    # Chunk grid size; width is capped at 9 and height at rows - 1.
+    width: 9
+    height: 5
+    # Allow claiming and releasing chunks other than the one you stand in.
+    remote-claim: true
+    colours:
+      own: LIME_STAINED_GLASS_PANE
+      ally: LIGHT_BLUE_STAINED_GLASS_PANE
+      war: RED_STAINED_GLASS_PANE
+      other: ORANGE_STAINED_GLASS_PANE
+      wilderness: GRAY_STAINED_GLASS_PANE
+    items:
+      centre: { slot: 45, material: COMPASS }
+      legend: { slot: 49, material: FILLED_MAP }
+      refresh: { slot: 53, material: SUNFLOWER }
+      back: { slot: 48 }
+
+  diplomacy:
+    rows: 6
+    items:
+      allies: { slot: 10, material: BLUE_BANNER }
+      wars: { slot: 12, material: RED_BANNER }
+      offers: { slot: 14, material: PAPER }
+      countries: { slot: 16, material: BOOK }
+      back: { slot: 49 }
+
+  offers:
+    rows: 3
+    items:
+      ally-offer: { material: BLUE_BANNER }
+      peace-offer: { material: WHITE_BANNER }
+
+  diplo-country:
+    rows: 3
+    items:
+      summary: { slot: 4, material: WHITE_BANNER }
+      ally-invite: { slot: 11, material: BLUE_BANNER }
+      ally-accept: { slot: 11, material: LIGHT_BLUE_BANNER }
+      ally-break: { slot: 11, material: GOLDEN_APPLE }
+      war: { slot: 13, material: NETHERITE_SWORD }
+      peace: { slot: 15, material: WHITE_BANNER }
+      back: { slot: 26 }
+
+  country-list:
+    rows: 6
+    items:
+      country: { material: WHITE_BANNER }
+      filter: { slot: 46, material: HOPPER }
+      search: { slot: 52, material: NAME_TAG }
+
+  confirm:
+    rows: 3
+    items:
+      subject: { slot: 13 }
+      confirm: { slot: 11, material: LIME_CONCRETE }
+      cancel: { slot: 15, material: RED_CONCRETE }
+
+  admin:
+    rows: 6
+    items:
+      countries: { slot: 11, material: BOOK }
+      eras: { slot: 13, material: CLOCK }
+      paths: { slot: 15, material: COMPASS }
+      reload: { slot: 31, material: COMMAND_BLOCK }
+      close: { slot: 49, material: BARRIER }
+
+  admin-country:
+    rows: 6
+    items:
+      summary: { slot: 4, material: WHITE_BANNER }
+      era-previous: { slot: 19, material: ARROW }
+      era: { slot: 20, material: AMETHYST_SHARD }
+      era-next: { slot: 21, material: ARROW }
+      path: { slot: 22, material: COMPASS }
+      criteria: { slot: 24, material: WRITTEN_BOOK }
+      vault: { slot: 40, material: CHEST }
+      back: { slot: 49 }
+
+  admin-criteria:
+    rows: 3
+    items:
+      complete: { material: LIME_DYE }
+      incomplete: { material: GRAY_DYE }

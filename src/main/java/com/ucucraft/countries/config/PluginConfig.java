@@ -38,6 +38,11 @@ public final class PluginConfig {
         return cfg().getString("prefix.paths", prefix());
     }
 
+    /** Prefix for menu messages; falls back to {@link #prefix()}. */
+    public String guiPrefix() {
+        return cfg().getString("prefix.gui", prefix());
+    }
+
     public long inviteDurationSeconds() {
         return cfg().getLong("invite.duration-seconds", 60);
     }
@@ -143,6 +148,65 @@ public final class PluginConfig {
 
     public boolean claimPvpFriendlyFire() {
         return cfg().getBoolean("claim.protection.pvp.friendly-fire", false);
+    }
+
+    public boolean claimProtectionSkills() {
+        return cfg().getBoolean("claim.protection.skills", true);
+    }
+
+    /** Permission-node prefix new war/fight commands are built from. */
+    public String permissionPrefix() {
+        return cfg().getString("permissions.prefix", "countries");
+    }
+
+    /** Max time a war can stay active before it is force-ended; 0 or less means unlimited. */
+    public long warMaxDurationSeconds() {
+        return cfg().getLong("war.max-duration-seconds", 259200);
+    }
+
+    /** Outcome applied when a war hits its max duration: DRAW, ATTACKER_WIN or DEFENDER_WIN. */
+    public String warTimeoutOutcome() {
+        return cfg().getString("war.outcome.timeout", "DRAW");
+    }
+
+    /** Countries on both sides need at least this many online players to declare war. */
+    public int warMinOnlinePlayers() {
+        return cfg().getInt("war.min-online-players", 3);
+    }
+
+    public long warDeclareCooldownSeconds() {
+        return cfg().getLong("war.declare.cooldown-seconds", 3600);
+    }
+
+    public long warFightDurationSeconds() {
+        return cfg().getLong("war.fight.duration-seconds", 900);
+    }
+
+    public long warFightCooldownSeconds() {
+        return cfg().getLong("war.fight.cooldown-seconds", 1800);
+    }
+
+    /** Countries on both sides need at least this many online players to start a fight. */
+    public int warFightMinOnlinePlayers() {
+        return cfg().getInt("war.fight.min-online-players", 5);
+    }
+
+    public long warEffectIntervalSeconds() {
+        return Math.max(1L, cfg().getLong("war.effect-interval-seconds", 5));
+    }
+
+    /** Land-permission override while two countries are simply at war. */
+    public boolean warAtWarPermission(String flag) {
+        boolean fallback = switch (flag) {
+            case "pvp", "skills" -> true;
+            default -> false;
+        };
+        return cfg().getBoolean("war.permissions.at-war." + flag, fallback);
+    }
+
+    /** Land-permission override while two countries are in an active fight window. */
+    public boolean warFightPermission(String flag) {
+        return cfg().getBoolean("war.permissions.fight." + flag, true);
     }
 
     /** Hand claimed land to the Titles plugin so it can show location titles. */

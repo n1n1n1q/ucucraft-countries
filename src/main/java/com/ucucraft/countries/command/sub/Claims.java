@@ -5,16 +5,17 @@ import java.util.UUID;
 import org.bukkit.entity.Player;
 
 import com.ucucraft.countries.Services;
+import com.ucucraft.countries.era.Era;
 import com.ucucraft.countries.model.Country;
 
 /** Shared helpers for the land subcommands (claim / unclaim). */
-final class Claims {
+public final class Claims {
 
     private Claims() {
     }
 
     /** Country of the player when they are allowed to manage land, otherwise null. */
-    static Country manager(Services services, Player player) {
+    public static Country manager(Services services, Player player) {
         UUID uuid = player.getUniqueId();
         Country country = services.countries.getByPlayer(uuid);
         if (country == null) {
@@ -31,12 +32,19 @@ final class Claims {
         return country;
     }
 
-    static String limitText(Services services, int limit) {
+    /** The nomadic eras own no land; the notice names the era that changes that. */
+    public static void reportEraLocked(Services services, Player player) {
+        Era era = services.eras.firstClaimingEra();
+        services.messages.send(player, "claim-era-locked",
+                "era", era != null ? era.getDisplay() : "?");
+    }
+
+    public static String limitText(Services services, int limit) {
         return limit == Integer.MAX_VALUE ? services.messages.text("claim-unlimited") : String.valueOf(limit);
     }
 
     /** Name of the country owning the chunk, or the wilderness label. */
-    static String ownerName(Services services, UUID owner) {
+    public static String ownerName(Services services, UUID owner) {
         if (owner == null) {
             return services.messages.text("claim-wilderness");
         }

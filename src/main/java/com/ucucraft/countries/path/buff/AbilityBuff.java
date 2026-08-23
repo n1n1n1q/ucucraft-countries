@@ -5,7 +5,7 @@ import java.util.List;
 import org.bukkit.potion.PotionEffectType;
 
 /** Activated buff, triggered with /country path use &lt;id&gt;. */
-public record AbilityBuff(String id, String display, Target target, double radius,
+public record AbilityBuff(String id, String display, String icon, Target target, double radius,
                           long cooldownSeconds, boolean broadcast,
                           List<TimedPotion> effects, BuffScope scope) implements PathBuff {
 

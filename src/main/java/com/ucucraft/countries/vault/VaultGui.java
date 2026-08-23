@@ -9,7 +9,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 
-import com.ucucraft.countries.config.Messages;
+import com.ucucraft.countries.Services;
 import com.ucucraft.countries.model.Country;
 
 import net.kyori.adventure.text.Component;
@@ -17,25 +17,27 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 
 public final class VaultGui implements InventoryHolder {
 
+    private final Services services;
     private final Country country;
     private final int page;
     private final int contentSlots;
     private final boolean canWithdraw;
     private final Inventory inventory;
 
-    public VaultGui(Country country, CountryVault vault, int page, int rows, int pages,
-                    boolean canWithdraw, Messages lang) {
+    public VaultGui(Services services, Country country, int page, boolean canWithdraw) {
+        this.services = services;
         this.country = country;
         this.page = page;
-        this.contentSlots = rows * 9;
+        this.contentSlots = services.config.vaultRows() * 9;
         this.canWithdraw = canWithdraw;
 
-        Component title = MiniMessage.miniMessage().deserialize(lang.text("vault-title",
+        int pages = services.vaults.pages();
+        Component title = MiniMessage.miniMessage().deserialize(services.eraMessages.text("vault-title",
                 "country", country.getName(),
                 "page", String.valueOf(page + 1),
                 "pages", String.valueOf(pages)));
         this.inventory = Bukkit.createInventory(this, contentSlots + 9, title);
-        this.inventory.setContents(padded(vault.page(page * contentSlots, contentSlots)));
+        this.inventory.setContents(padded(services.vaults.get(country).page(page * contentSlots, contentSlots)));
         buildNav(pages);
     }
 
@@ -52,14 +54,21 @@ public final class VaultGui implements InventoryHolder {
         }
         if (page > 0) {
             inventory.setItem(contentSlots, named(Material.ARROW,
-                    Component.text("Previous page")));
+                    services.guiMessages.component("item-previous-name")));
         }
         if (page < pages - 1) {
             inventory.setItem(contentSlots + 8, named(Material.ARROW,
-                    Component.text("Next page")));
+                    services.guiMessages.component("item-next-name")));
         }
         inventory.setItem(contentSlots + 4, named(Material.PAPER,
-                Component.text("Page " + (page + 1) + "/" + pages)));
+                services.guiMessages.component("item-page-name",
+                        "page", String.valueOf(page + 1), "pages", String.valueOf(pages))));
+        if (services.guiConfig.enabled()) {
+            inventory.setItem(backSlot(), named(Material.ARROW,
+                    services.guiMessages.component("item-back-name")));
+            inventory.setItem(trustedSlot(), named(Material.PLAYER_HEAD,
+                    services.guiMessages.component("item-vault-trusted-name")));
+        }
     }
 
     private ItemStack named(Material material, Component name) {
@@ -80,6 +89,14 @@ public final class VaultGui implements InventoryHolder {
 
     public int getContentSlots() {
         return contentSlots;
+    }
+
+    public int backSlot() {
+        return contentSlots + 3;
+    }
+
+    public int trustedSlot() {
+        return contentSlots + 5;
     }
 
     public boolean canWithdraw() {

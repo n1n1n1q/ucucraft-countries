@@ -54,7 +54,7 @@ public final class PathRegistry {
             if (section == null) {
                 continue;
             }
-            paths.add(new Path(id.toLowerCase(), section.getString("display", id),
+            paths.add(new Path(id.toLowerCase(), section.getString("display", id), section.getString("icon"),
                     section.getStringList("description"), tiers(section, eras, factory, id)));
         }
     }
@@ -84,7 +84,7 @@ public final class PathRegistry {
                 }
             }
             tiers.add(new PathTier(eraId, era.getIndex(), tier.getString("display", eraId),
-                    tier.getStringList("description"), buffs));
+                    tier.getString("icon"), tier.getStringList("description"), buffs));
         }
         tiers.sort(Comparator.comparingInt(PathTier::getEraIndex));
         return tiers;

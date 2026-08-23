@@ -2,6 +2,7 @@ package com.ucucraft.countries.api;
 
 import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.bukkit.Chunk;
@@ -45,6 +46,30 @@ public interface CountriesAPI {
 
     /** Total chunks claimed across all countries. */
     int getClaimCount();
+
+    /**
+     * Skill class ids the player's era has unlocked. A player without a country counts as
+     * the era eras.yml configures for that case, so this never returns null.
+     */
+    Set<String> getUnlockedClasses(UUID playerId);
+
+    default Set<String> getUnlockedClasses(Player player) {
+        return getUnlockedClasses(player.getUniqueId());
+    }
+
+    /** Class level the player's era caps them at; -1 when no era sets a cap. */
+    int getClassLevelCap(UUID playerId);
+
+    default int getClassLevelCap(Player player) {
+        return getClassLevelCap(player.getUniqueId());
+    }
+
+    /** Multiplier the player's era applies to a debuff axis from eras.yml; 1.0 is vanilla. */
+    double getEraDebuff(UUID playerId, String axis);
+
+    default double getEraDebuff(Player player, String axis) {
+        return getEraDebuff(player.getUniqueId(), axis);
+    }
 
     Relation getRelation(UUID countryA, UUID countryB);
 

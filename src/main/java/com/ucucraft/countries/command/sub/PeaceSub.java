@@ -9,6 +9,8 @@ import com.ucucraft.countries.command.NameArgs;
 import com.ucucraft.countries.command.SubCommand;
 import com.ucucraft.countries.manager.DiplomacyManager.Kind;
 import com.ucucraft.countries.model.Country;
+import com.ucucraft.countries.model.War;
+import com.ucucraft.countries.model.WarStatus;
 
 public final class PeaceSub implements SubCommand {
 
@@ -27,6 +29,9 @@ public final class PeaceSub implements SubCommand {
     public void execute(Player player, String[] args) {
         if (args.length < 1) {
             services.messages.send(player, "usage-peace");
+            return;
+        }
+        if (Diplo.denied(services, player, "war.peace")) {
             return;
         }
         Country own = Diplo.own(services, player, true);
@@ -49,7 +54,10 @@ public final class PeaceSub implements SubCommand {
         if (services.diplomacy.has(own.getId(), Kind.PEACE, target.getId())) {
             services.diplomacy.take(own.getId(), Kind.PEACE, target.getId());
             services.diplomacy.take(target.getId(), Kind.PEACE, own.getId());
-            services.countries.makePeace(own, target);
+            War war = services.wars.activeWar(own.getId(), target.getId());
+            if (war != null) {
+                services.wars.endWar(war, WarStatus.ENDED_PEACE, null);
+            }
             if (services.config.announce("peace")) {
                 services.messages.broadcast("announce-peace", "a", own.getName(), "b", target.getName());
             } else {

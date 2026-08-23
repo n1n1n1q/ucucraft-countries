@@ -6,6 +6,7 @@ A Paper (26.2) plugin for creating and managing countries.
 
 | Command | Description |
 | --- | --- |
+| `/country menu` | Open the inventory menu (also `/cmenu`, or `/country` with no arguments). |
 | `/country create <name>` | Found a new country (you become the leader). |
 | `/country invite <player>` | Invite an online, country-less player (valid 60s). |
 | `/accept <player>` | Accept a pending invite from that inviter. |
@@ -26,28 +27,65 @@ A Paper (26.2) plugin for creating and managing countries.
 `/c` is an alias for `/country`, `/cpath` for `/path`, and every `/path ...` form also
 works as `/country path ...`. Country names may contain spaces and tab-complete word by word.
 
-Admin: `/countryadmin <complete|revoke|setera|setpath|reload> ...`.
+Admin: `/countryadmin <complete|revoke|setera|setpath|menu|reload> ...`.
 
 ## Configuration
 
 - `config.yml` — language, message prefixes, invite and diplomacy timings, name rules,
   announcements, page size, vault size, claim limits and protection, titles, placeholders,
   dynmap (full reference: [CONFIG.md](CONFIG.md)).
-- `eras.yml` — the era ladder, its requirements and material gating.
+- `eras.yml` — the era ladder, its requirements, the existence gates, the quality gradient
+  and the class caps.
 - `paths.yml` — the paths, the eras that unlock their tiers and every buff number
   (full reference: [PATHS.md](PATHS.md)).
-- `lang/<language>.yml`, `lang/eras/<language>.yml`, `lang/paths/<language>.yml` —
-  every player-facing message (MiniMessage formatted).
+- `gui.yml` — menu sizes, slots, icons and sounds (full reference: [GUI.md](GUI.md)).
+- `lang/<language>.yml`, `lang/eras/<language>.yml`, `lang/paths/<language>.yml`,
+  `lang/gui/<language>.yml` — every player-facing message (MiniMessage formatted).
+
+Every command above is also reachable from the inventory menu — see [GUI.md](GUI.md).
 
 Countries persist to `countries.yml`, land to `claims.yml`; invites live in memory only.
+
+### Eras
+
+The era belongs to the country, not to the player, and the shipped ladder is eight eras:
+
+| # | Era | Chunks | Debuffs | Classes (cap) | Path tier |
+|---|-----|--------|---------|---------------|-----------|
+| 0 | Paleolithic | none | mining, weapons, wear | — (0) | — |
+| 1 | Mesolithic | none | + bow, fishing | hunter (1) | — |
+| 2 | Neolithic | 4 + 1/member | + hoe | (1) | Foundation |
+| 3 | Copper | 8 + 2/member | all eight | warrior (2) | — |
+| 4 | Bronze | 12 + 2/member | all eight | (2) | Growth |
+| 5 | Iron | 16 + 3/member | none (vanilla) | blacksmith, thief, runesmith (3) | — |
+| 6 | Diamond | 20 + 3/member | none | all five (4) | Capstone |
+| 7 | Netherite | 24 + 4/member | none | all five (4) | — |
+
+Eras 0-5 catch up to vanilla and their lever is the **quality gradient**: every axis in
+`debuffs` is a multiplier against vanilla, so mining, melee damage, rate of fire, arrow
+power, fishing wait, fishing luck, tilling and durability all start bad and converge on
+`1.00` by the iron age. Nothing is written onto an item — the multiplier is decided from the
+era of the player holding it, so removing the plugin leaves no residue. Eras 6-7 go beyond
+vanilla and their lever is what is **unlocked** instead; they carry no debuffs.
+
+The four `unlocks*` lists in `eras.yml` are existence gates over vanilla content only:
+materials (craft, place, use, attack) plus taming, breeding and trading by entity type.
+Anything unlisted is always allowed, and `"*"` in an entity list is a catch-all that an
+explicit entry in another era overrides.
+
+`classes` maps a skill class to the era that invents the thing the class is about, and caps
+how far it can be taken — the country gates the player instead of the player outrunning the
+country. The skills plugin reads it through `CountriesAPI#getUnlockedClasses` and
+`#getClassLevelCap`.
 
 ### Land claims
 
 A country's chunk allowance comes from its era when that era defines one
 (`base-chunk-limit + additional-chunks-per-player × members` in `eras.yml`), otherwise from
 `claim.base-limit + claim.per-member-bonus × members` in `config.yml`; path `claim-limit`
-buffs are added on top. A base limit of `0` means unlimited. With `claim.require-adjacent`
-enabled the first claim can go anywhere and every later one must touch existing land.
+buffs are added on top. A base limit of `0` means unlimited and `none` forbids claiming
+altogether — the two nomadic eras use that. With `claim.require-adjacent` enabled the first
+claim can go anywhere and every later one must touch existing land.
 
 Claimed land is protected out of the box (`claim.protection.*`: building, containers,
 buckets, explosions, fire, mob griefing, and PvP in `war-only` mode by default) and the same
@@ -57,9 +95,9 @@ data is exposed through the API — use `CountriesAPI#canBuild` from other plugi
 
 The founder picks one path for the country (`/path choose <path>`); by default the choice is
 final (`settings.allow-change` in `paths.yml`). A path grants buffs in tiers, and a tier is
-keyed by an era id from `eras.yml` — the shipped cadence is every second era, so buffs land on
-Copper (Foundation), Golden (Growth) and Netherite (Capstone) while Stone, Iron and Diamond
-stay buff-free. Move a milestone by renaming a tier key to another era id.
+keyed by an era id from `eras.yml` — the shipped cadence is every second era from the first one
+that owns land, so buffs land on Neolithic (Foundation), Bronze (Growth) and Diamond (Capstone).
+Move a milestone by renaming a tier key to another era id.
 
 New countries have **no path** until the leader picks one; nothing is assigned automatically.
 
@@ -152,7 +190,17 @@ if (!api.canBuild(player, event.getBlock().getLocation())) {
 }
 
 Relation relation = api.getRelation(attacker, victim); // SELF / ALLY / WAR / NEUTRAL
+
+// Era progression: what the player's country has unlocked and how far it lets them go.
+if (!api.getUnlockedClasses(player).contains("blacksmith")) {
+    return; // the era has not invented the forge yet
+}
+int cap = api.getClassLevelCap(player);              // -1 when no era sets one
+double swing = api.getEraDebuff(player, "mining-speed"); // 1.0 is vanilla
 ```
+
+The class and debuff lookups are player-based, not country-based: a player without a country
+counts as the era `settings.no-country-era` in `eras.yml` names.
 
 `CountriesProvider.get()` is a thin wrapper over the Bukkit `ServicesManager`, so
 `Bukkit.getServicesManager().getRegistration(CountriesAPI.class)` works too.

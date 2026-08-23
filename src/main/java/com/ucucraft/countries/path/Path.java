@@ -6,12 +6,14 @@ public final class Path {
 
     private final String id;
     private final String display;
+    private final String icon;
     private final List<String> description;
     private final List<PathTier> tiers;
 
-    public Path(String id, String display, List<String> description, List<PathTier> tiers) {
+    public Path(String id, String display, String icon, List<String> description, List<PathTier> tiers) {
         this.id = id;
         this.display = display;
+        this.icon = icon;
         this.description = description;
         this.tiers = tiers;
     }
@@ -22,6 +24,11 @@ public final class Path {
 
     public String getDisplay() {
         return display;
+    }
+
+    /** Material name for the menu icon, or null to use the gui.yml default. */
+    public String getIcon() {
+        return icon;
     }
 
     public List<String> getDescription() {

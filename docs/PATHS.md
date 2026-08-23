@@ -222,7 +222,7 @@ contents, `/countryadmin reload`. It shows up in `/path list` immediately.
     description:
       - "<gray>Slow to fight, hard to break."
     tiers:
-      copper-age:
+      neolithic:
         display: "<gold>Foundation</gold>"
         description:
           - "<gray>Regeneration on your own land"
@@ -233,12 +233,14 @@ contents, `/countryadmin reload`. It shows up in `/path list` immediately.
             scope: own-claims
 ```
 
-**Move a milestone.** Rename the tier key: `gold-age:` → `iron-age:`. Countries already past
+**Move a milestone.** Rename the tier key: `bronze-age:` → `iron-age:`. Countries already past
 that era get the tier at once.
 
-**Change the cadence.** The shipped ladder unlocks on `copper-age`, `gold-age`,
-`netherite-age` (every second era). For a tier per era, give each path a tier for every era
-id; for two milestones only, delete one tier from each path.
+**Change the cadence.** The shipped ladder unlocks on `neolithic`, `bronze-age` and
+`diamond-age` — every second era, starting at the first one that owns land, because a tier
+placed before the neolithic would have its own-claims effects permanently inert. The final
+era carries no tier; add a fourth one keyed to `netherite-age` in all five paths to change
+that. For a tier per era, give each path a tier for every era id.
 
 **Retune.** Every number — `amount`, `multiplier`, `flat`, `per-member`, `radius`,
 `cooldown-seconds`, `seconds`, `amplifier` — is a plain edit plus a reload.
@@ -281,7 +283,7 @@ country; no path is ever assigned automatically.
 
 ## Gotchas
 
-- Tier keys must match era ids in `eras.yml` exactly (`gold-age`, not `golden-age`).
+- Tier keys must match era ids in `eras.yml` exactly (`bronze-age`, not `bronze`).
 - Attribute and potion names are registry keys: `MAX_HEALTH` (not `GENERIC_MAX_HEALTH`),
   `HASTE` (not `FAST_DIGGING`), `STRENGTH` (not `INCREASE_DAMAGE`).
 - The unlock announcement fires on a real ascension (`/country era advance` or an automatic

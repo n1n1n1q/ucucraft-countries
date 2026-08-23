@@ -1,12 +1,48 @@
 # Era customization.
 #
-# 'eras' is an ordered list - position in the list is the era index.
-# 'unlocks' gates materials: a material becomes craftable/placeable/usable only once the
-# country reaches the era that lists it. Materials listed nowhere are ALWAYS allowed, so
-# only list what you actually want to gate.
+# 'eras' is an ordered list - position in the list is the era index. The ladder below is
+# eight eras: six historical ones (paleolithic .. iron) plus diamond and netherite as the
+# logical continuation.
+#
+# Phase 1 (indices 0-5) catches up to vanilla and its lever is 'debuffs'. Phase 2
+# (indices 6-7) goes beyond vanilla and its lever is 'unlocks', with no debuffs left.
+# An era never lifts anything above vanilla: that is the job of the skill classes, which
+# is why an era caps the class level instead of competing with it.
+#
+# 'icon' is the item the menus show for the era (see gui.yml). Optional: without it the
+# menu derives one from the id, so "copper-age" becomes COPPER_INGOT on its own.
+#
+# Existence gates - what has not been invented yet cannot be used. Vanilla content only,
+# nothing is added. All four lists are optional and everything unlisted is always allowed:
+#   unlocks         materials gated for crafting / placing / using / attacking
+#   unlocks-tame    entity types that may be tamed from this era on
+#   unlocks-breed   entity types that may be bred from this era on
+#   unlocks-trade   entity types that may be traded with from this era on
+# The three entity lists accept "*" as a catch-all for every type not listed elsewhere;
+# an explicit type always wins over a "*" written in another era.
+#
+# Debuffs - the quality gradient, written as a multiplier against vanilla. 1.00 is vanilla
+# on every axis and any axis left out defaults to 1.00. Below 1.00 is worse for speed,
+# power and yield; above 1.00 is worse for wear, because a higher number spends durability
+# faster. Wear peaks in the middle of the ladder on purpose: in the first two eras tools
+# are wood and stone and cost nothing, while it bites hardest once gear is expensive.
+#   mining-speed    how fast blocks break
+#   weapon-power    melee damage dealt
+#   bow-speed       rate of fire (a cooldown after each shot)
+#   bow-power       arrow velocity, and so range and damage
+#   fishing-speed   how long the bobber waits for a bite
+#   fishing-yield   chance the catch is kept
+#   hoe-speed       tilling rate (a cooldown after each till)
+#   tool-wear       durability spent per use
+#
+# Classes - the mapping the skills plugin reads through the Countries API. A class becomes
+# available in the era that invents the thing the class is about, and 'max-level' caps how
+# far it can be taken, so the country gates the player instead of the player outrunning the
+# country. Unlocks accumulate across eras; the cap is the one of the current era.
 #
 # Chunk limits:
-#   base-chunk-limit            Base chunks allowed in this era (ignored if -1; uses config.yml fallback)
+#   base-chunk-limit            Base chunks allowed in this era. 0 means unlimited, -1 falls
+#                               back to config.yml, and 'none' forbids claiming altogether.
 #   additional-chunks-per-player Extra chunks per country member (multiplied by member count)
 #
 # Requirement types:
@@ -24,7 +60,9 @@ settings:
     # fixed    -> always the era named in 'fixed'
     mode: relative
     offset: 3
-    fixed: stone-age
+    fixed: paleolithic
+  # Era a player without a country counts as: first, last, or average (mean of all countries).
+  no-country-era: first
   # Ascend automatically the moment the last requirement is satisfied.
   auto-advance: true
   # Announce ascensions to the whole server.
@@ -33,23 +71,186 @@ settings:
     craft: true
     place: true
     use: true
+    tame: true
+    breed: true
+    trade: true
     message-cooldown-ms: 2000
+  debuffs:
+    enabled: true
+    # How often the mining-speed modifier is refreshed on online players, in ticks.
+    refresh-ticks: 40
+    # Refuse to read any value that would put an era above vanilla.
+    clamp-to-vanilla: true
+    # Ticks of cooldown a bow/hoe at 0.50 gets; the penalty scales with the debuff.
+    bow-cooldown-ticks: 20
+    hoe-cooldown-ticks: 10
+    # Tell a player once per session the first time an axis is held back for them.
+    notify: true
 
 eras:
-  - id: stone-age
-    display: "<gray>Stone Age</gray>"
+  - id: paleolithic
+    display: "<dark_gray>Paleolithic</dark_gray>"
+    icon: STONE_AXE
+    # Nothing is gated away from the wooden and stone tools, the campfire and foraging.
+    # Ore drops nothing usable because smelting has not been invented yet.
     unlocks: []
+    unlocks-tame: []
+    unlocks-breed: []
+    unlocks-trade: []
+    debuffs:
+      mining-speed: 0.40
+      weapon-power: 0.70
+      tool-wear: 1.10
+    classes:
+      unlocks: []
+      max-level: 0
     requirements: []
+    base-chunk-limit: none
+    additional-chunks-per-player: 0
+
+  - id: mesolithic
+    display: "<gray>Mesolithic</gray>"
+    icon: BOW
+    unlocks:
+      - BOW
+      - CROSSBOW
+      - ARROW
+      - SPECTRAL_ARROW
+      - TIPPED_ARROW
+      - TRIDENT
+      - SNOWBALL
+      - EGG
+      - FISHING_ROD
+      - OAK_BOAT
+      - SPRUCE_BOAT
+      - BIRCH_BOAT
+      - JUNGLE_BOAT
+      - ACACIA_BOAT
+      - DARK_OAK_BOAT
+      - MANGROVE_BOAT
+      - CHERRY_BOAT
+      - PALE_OAK_BOAT
+      - BAMBOO_RAFT
+      - OAK_CHEST_BOAT
+      - SPRUCE_CHEST_BOAT
+      - BIRCH_CHEST_BOAT
+      - JUNGLE_CHEST_BOAT
+      - ACACIA_CHEST_BOAT
+      - DARK_OAK_CHEST_BOAT
+      - MANGROVE_CHEST_BOAT
+      - CHERRY_CHEST_BOAT
+      - PALE_OAK_CHEST_BOAT
+      - BAMBOO_CHEST_RAFT
+    # Wolf taming arrives here; everything else that is not claimed by a later era with it.
+    unlocks-tame: [ "*" ]
+    unlocks-breed: []
+    unlocks-trade: []
+    debuffs:
+      mining-speed: 0.50
+      weapon-power: 0.75
+      bow-speed: 0.50
+      bow-power: 0.40
+      fishing-speed: 0.35
+      fishing-yield: 0.30
+      tool-wear: 1.20
+    classes:
+      # The bow appears here, so the bow class does too. Its level 1 reforge uses a
+      # fletching table, which is flint and planks, so it needs no metal.
+      unlocks: [ hunter ]
+      max-level: 1
+    requirements:
+      - type: statistic
+        statistic: MINE_BLOCK
+        material: STONE
+        amount: 120
+        scope: total
+      - type: time_in_era
+        hours: 1
+    base-chunk-limit: none
+    additional-chunks-per-player: 0
+
+  - id: neolithic
+    display: "<green>Neolithic</green>"
+    icon: WHEAT
+    unlocks:
+      - WOODEN_HOE
+      - STONE_HOE
+      - FURNACE
+      - SMOKER
+      - BRICK
+      - BRICKS
+      - BRICK_STAIRS
+      - BRICK_SLAB
+      - BRICK_WALL
+      - FLOWER_POT
+      - DECORATED_POT
+    unlocks-tame: []
+    unlocks-breed: [ "*" ]
+    unlocks-trade: []
+    debuffs:
+      mining-speed: 0.60
+      weapon-power: 0.80
+      bow-speed: 0.65
+      bow-power: 0.60
+      fishing-speed: 0.60
+      fishing-yield: 0.50
+      hoe-speed: 0.30
+      tool-wear: 1.40
+    classes:
+      # Nothing arrives here: the thief would look like a fit, but its level 1 ability is
+      # lockpicking and locks are a metal-age invention.
+      unlocks: []
+      max-level: 1
+    requirements:
+      - type: resource
+        items:
+          COBBLESTONE: 64
+          OAK_LOG: 32
+      - type: statistic
+        statistic: MINE_BLOCK
+        material: STONE
+        amount: 200
+        scope: total
     base-chunk-limit: 4
     additional-chunks-per-player: 1
 
   - id: copper-age
     display: "<gold>Copper Age</gold>"
+    icon: COPPER_INGOT
     unlocks:
       - COPPER_INGOT
+      - COPPER_NUGGET
       - COPPER_BLOCK
       - CUT_COPPER
+      - CUT_COPPER_STAIRS
+      - CUT_COPPER_SLAB
       - LIGHTNING_ROD
+      - COPPER_SWORD
+      - COPPER_PICKAXE
+      - COPPER_AXE
+      - COPPER_SHOVEL
+      - COPPER_HOE
+      - COPPER_HELMET
+      - COPPER_CHESTPLATE
+      - COPPER_LEGGINGS
+      - COPPER_BOOTS
+    unlocks-tame: []
+    unlocks-breed: []
+    unlocks-trade: []
+    debuffs:
+      mining-speed: 0.75
+      weapon-power: 0.85
+      bow-speed: 0.80
+      bow-power: 0.80
+      fishing-speed: 0.80
+      fishing-yield: 0.75
+      hoe-speed: 0.60
+      tool-wear: 1.50
+    classes:
+      # Metal weapons make war a profession. Stances work with any melee weapon and the
+      # class needs no item of its own, so it is the only one that can arrive before iron.
+      unlocks: [ warrior ]
+      max-level: 2
     requirements:
       - type: resource
         items:
@@ -58,25 +259,34 @@ eras:
       - type: statistic
         statistic: MINE_BLOCK
         material: STONE
-        amount: 200
+        amount: 400
         scope: total
     base-chunk-limit: 8
     additional-chunks-per-player: 2
 
-  - id: iron-age
-    display: "<white>Iron Age</white>"
-    unlocks:
-      - IRON_INGOT
-      - IRON_BLOCK
-      - IRON_PICKAXE
-      - IRON_SWORD
-      - IRON_AXE
-      - IRON_CHESTPLATE
-      - IRON_HELMET
-      - IRON_LEGGINGS
-      - IRON_BOOTS
-      - ANVIL
-      - SHIELD
+  - id: bronze-age
+    display: "<#cd7f32>Bronze Age</#cd7f32>"
+    icon: SADDLE
+    # No new material and no custom items: everything already in the game simply gets
+    # better. Bronze is rare not because it is hard to make but because copper and tin
+    # almost never occur together, which is what forced trade historically - so the market
+    # (repo ucucraft-market) belongs in this era and nowhere else.
+    unlocks: []
+    unlocks-tame: [ HORSE, DONKEY, MULE, LLAMA, TRADER_LLAMA, CAMEL, SKELETON_HORSE ]
+    unlocks-breed: [ HORSE, DONKEY, MULE, LLAMA, TRADER_LLAMA, CAMEL ]
+    unlocks-trade: [ "*" ]
+    debuffs:
+      mining-speed: 0.90
+      weapon-power: 0.95
+      bow-speed: 0.90
+      bow-power: 0.90
+      fishing-speed: 0.90
+      fishing-yield: 0.90
+      hoe-speed: 0.85
+      tool-wear: 1.30
+    classes:
+      unlocks: []
+      max-level: 2
     requirements:
       - type: resource
         items:
@@ -86,25 +296,81 @@ eras:
         amount: 2
       - type: time_in_era
         hours: 2
-      - type: admin
-        id: town-hall
-        display: "Build a town hall"
     base-chunk-limit: 12
     additional-chunks-per-player: 2
 
-  - id: gold-age
-    display: "<yellow>Golden Age</yellow>"
+  - id: iron-age
+    display: "<white>Iron Age</white>"
+    icon: IRON_INGOT
     unlocks:
+      - IRON_INGOT
+      - IRON_NUGGET
+      - IRON_BLOCK
+      - IRON_SWORD
+      - IRON_PICKAXE
+      - IRON_AXE
+      - IRON_SHOVEL
+      - IRON_HOE
+      - IRON_HELMET
+      - IRON_CHESTPLATE
+      - IRON_LEGGINGS
+      - IRON_BOOTS
       - GOLD_INGOT
+      - GOLD_NUGGET
       - GOLD_BLOCK
+      - GOLDEN_SWORD
+      - GOLDEN_PICKAXE
+      - GOLDEN_AXE
+      - GOLDEN_SHOVEL
+      - GOLDEN_HOE
+      - GOLDEN_HELMET
+      - GOLDEN_CHESTPLATE
+      - GOLDEN_LEGGINGS
+      - GOLDEN_BOOTS
       - GOLDEN_APPLE
       - CLOCK
+      - ANVIL
+      - SHIELD
+      - SMITHING_TABLE
+      - BLAST_FURNACE
+      - BUCKET
+      - CAULDRON
+      - FLINT_AND_STEEL
       - BREWING_STAND
-      - ENCHANTING_TABLE
+      - REDSTONE
+      - REDSTONE_BLOCK
+      - REPEATER
+      - COMPARATOR
+      - PISTON
+      - STICKY_PISTON
+      - OBSERVER
+      - HOPPER
+      - DISPENSER
+      - DROPPER
+      - RAIL
+      - POWERED_RAIL
+      - DETECTOR_RAIL
+      - ACTIVATOR_RAIL
+      - MINECART
+      - CHEST_MINECART
+      - FURNACE_MINECART
+      - HOPPER_MINECART
+      - TNT_MINECART
+    unlocks-tame: []
+    unlocks-breed: []
+    unlocks-trade: []
+    # Vanilla is reached. The era stops improving anything from here.
+    debuffs: {}
+    classes:
+      # Three classes at once, forced by real dependencies: GearTier makes copper
+      # unsmithable so the forge starts at chainmail and iron, the lockpick is a tripwire
+      # hook and costs an iron ingot, and runes need the smithing table.
+      unlocks: [ blacksmith, thief, runesmith ]
+      max-level: 3
     requirements:
       - type: resource
         items:
-          IRON_INGOT: 128
+          COPPER_INGOT: 128
           COAL: 128
       - type: statistic
         statistic: MOB_KILLS
@@ -112,27 +378,45 @@ eras:
         scope: total
       - type: time_in_era
         hours: 6
+      - type: admin
+        id: town-hall
+        display: "Build a town hall"
     base-chunk-limit: 16
     additional-chunks-per-player: 3
 
   - id: diamond-age
     display: "<aqua>Diamond Age</aqua>"
+    icon: DIAMOND
     unlocks:
       - DIAMOND
       - DIAMOND_BLOCK
-      - DIAMOND_PICKAXE
       - DIAMOND_SWORD
+      - DIAMOND_PICKAXE
       - DIAMOND_AXE
-      - DIAMOND_CHESTPLATE
+      - DIAMOND_SHOVEL
+      - DIAMOND_HOE
       - DIAMOND_HELMET
+      - DIAMOND_CHESTPLATE
       - DIAMOND_LEGGINGS
       - DIAMOND_BOOTS
       - OBSIDIAN
+      - CRYING_OBSIDIAN
+      - ENCHANTING_TABLE
       - ENDER_CHEST
+    unlocks-tame: []
+    unlocks-breed: []
+    unlocks-trade: []
+    debuffs: {}
+    classes:
+      # The blacksmith master tiers (gold, diamond, rose gold) need level 3, so they land
+      # at the start of this cap.
+      unlocks: [ hunter, warrior, blacksmith, thief, runesmith ]
+      max-level: 4
     requirements:
       - type: resource
         items:
-          GOLD_INGOT: 128
+          IRON_INGOT: 128
+          GOLD_INGOT: 64
           IRON_BLOCK: 32
       - type: members
         amount: 4
@@ -146,18 +430,32 @@ eras:
 
   - id: netherite-age
     display: "<dark_red>Netherite Age</dark_red>"
+    icon: NETHERITE_INGOT
     unlocks:
       - NETHERITE_INGOT
+      - NETHERITE_SCRAP
       - NETHERITE_BLOCK
-      - NETHERITE_PICKAXE
       - NETHERITE_SWORD
+      - NETHERITE_PICKAXE
       - NETHERITE_AXE
-      - NETHERITE_CHESTPLATE
+      - NETHERITE_SHOVEL
+      - NETHERITE_HOE
       - NETHERITE_HELMET
+      - NETHERITE_CHESTPLATE
       - NETHERITE_LEGGINGS
       - NETHERITE_BOOTS
-      - BEACON
+      - NETHERITE_UPGRADE_SMITHING_TEMPLATE
+      - ENDER_EYE
       - ELYTRA
+      - BEACON
+    unlocks-tame: []
+    unlocks-breed: []
+    unlocks-trade: []
+    debuffs: {}
+    classes:
+      # Everything is open. Growth past this point is class level and gear only.
+      unlocks: [ hunter, warrior, blacksmith, thief, runesmith ]
+      max-level: 4
     requirements:
       - type: resource
         items:

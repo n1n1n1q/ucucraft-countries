@@ -2,8 +2,10 @@ package com.ucucraft.countries.api.impl;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.ucucraft.countries.Services;
@@ -58,6 +60,21 @@ public final class CountriesAPIImpl implements CountriesAPI {
     @Override
     public int getClaimCount() {
         return services.claims.total();
+    }
+
+    @Override
+    public Set<String> getUnlockedClasses(UUID playerId) {
+        return Collections.unmodifiableSet(services.eras.unlockedClasses(services.eras.indexOf(playerId)));
+    }
+
+    @Override
+    public int getClassLevelCap(UUID playerId) {
+        return services.eras.classLevelCap(services.eras.indexOf(playerId));
+    }
+
+    @Override
+    public double getEraDebuff(UUID playerId, String axis) {
+        return services.eras.debuff(playerId, axis);
     }
 
     @Override

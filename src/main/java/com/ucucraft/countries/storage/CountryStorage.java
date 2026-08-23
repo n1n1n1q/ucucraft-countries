@@ -65,6 +65,8 @@ public final class CountryStorage {
             country.setEraSince(section.getLong("era-since", System.currentTimeMillis()));
             country.setPathId(section.getString("path"));
             country.setPathSince(section.getLong("path-since", 0));
+            country.setWarBuffExpiresAt(section.getLong("war-buff-expires-at", 0));
+            country.setWarDebuffExpiresAt(section.getLong("war-debuff-expires-at", 0));
             ConfigurationSection cooldowns = section.getConfigurationSection("ability-cooldowns");
             if (cooldowns != null) {
                 for (String ability : cooldowns.getKeys(false)) {
@@ -92,6 +94,8 @@ public final class CountryStorage {
             yaml.set(path + ".era-since", country.getEraSince());
             yaml.set(path + ".path", country.getPathId());
             yaml.set(path + ".path-since", country.getPathSince());
+            yaml.set(path + ".war-buff-expires-at", country.getWarBuffExpiresAt());
+            yaml.set(path + ".war-debuff-expires-at", country.getWarDebuffExpiresAt());
             for (Map.Entry<String, Long> cooldown : country.getAbilityCooldowns().entrySet()) {
                 yaml.set(path + ".ability-cooldowns." + cooldown.getKey(), cooldown.getValue());
             }

@@ -6,6 +6,7 @@ prefix:
   default: "<gray>[<aqua>Countries</aqua>]</gray> "
   eras: "<gray>[<gold>Eras</gold>]</gray> "
   paths: "<gray>[<light_purple>Paths</light_purple>]</gray> "
+  gui: "<gray>[<aqua>Countries</aqua>]</gray> "
 
 invite:
   # How long a pending invite stays valid, in seconds.
@@ -26,6 +27,8 @@ announce:
   alliance: true
   war: true
   peace: true
+  surrender: true
+  fight: true
 
 country:
   name-min-length: 3
@@ -72,6 +75,8 @@ claim:
     fire: true
     # Mobs (enderman, ravager, ...) changing blocks on claimed land.
     mob-griefing: true
+    # Using path abilities (/country path use) while standing on another country's land.
+    skills: true
     pvp:
       # If false, PvP is never restricted by claims.
       enabled: true
@@ -120,6 +125,49 @@ placeholders:
   enabled: true
   # Placeholder namespace: "country" yields %country%, %country_leader%, ...
   identifier: country
+
+# War is a continuous state (see war.yml for what winning/losing one grants/costs).
+war:
+  # How long a war can stay active before it force-ends; 0 or less means unlimited.
+  max-duration-seconds: 259200
+  # Outcome when max-duration-seconds is reached: DRAW, ATTACKER_WIN, or DEFENDER_WIN.
+  outcome:
+    timeout: DRAW
+  # Both the declaring and the target country need at least this many players online to declare war.
+  min-online-players: 3
+  declare:
+    # Two countries that just ended a war can't declare a new one on each other before this passes.
+    cooldown-seconds: 3600
+  # /country fight <target>: a timed skirmish window opened on top of an active war that
+  # temporarily loosens land permissions between the two countries (see permissions.fight below in this section).
+  fight:
+    duration-seconds: 900
+    cooldown-seconds: 1800
+    # Both countries need at least this many players online to start a fight.
+    min-online-players: 5
+  # How often (seconds) the win-buff/loss-debuff potion effects are refreshed on online players.
+  effect-interval-seconds: 5
+  # Land-permission overrides applied between two countries, replacing the claim.protection.*
+  # defaults above for interactions between just those two.
+  permissions:
+    # While simply at war (no fight active).
+    at-war:
+      pvp: true
+      explosions: false
+      build: false
+      containers: false
+      skills: true
+    # While an initiated fight window is active.
+    fight:
+      pvp: true
+      explosions: true
+      build: true
+      containers: true
+      skills: true
+
+permissions:
+  # Prefix new war/fight permission nodes are built from (countries.war.declare, ...).
+  prefix: "countries"
 
 dynmap:
   # Show country claims on the Dynmap web map when the Dynmap plugin is installed.

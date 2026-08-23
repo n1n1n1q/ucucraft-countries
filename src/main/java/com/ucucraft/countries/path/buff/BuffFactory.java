@@ -118,7 +118,8 @@ public final class BuffFactory {
                         child.getInt("amplifier", 0), child.getInt("seconds", 30)));
             }
         }
-        return new AbilityBuff(id.toLowerCase(), section.getString("display", id), target,
+        return new AbilityBuff(id.toLowerCase(), section.getString("display", id),
+                section.getString("icon"), target,
                 section.getDouble("radius", 16), section.getLong("cooldown-seconds", 0),
                 section.getBoolean("broadcast", false), effects, scope);
     }

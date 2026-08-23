@@ -29,6 +29,9 @@ public final class WarSub implements SubCommand {
             services.messages.send(player, "usage-war");
             return;
         }
+        if (Diplo.denied(services, player, "war.declare")) {
+            return;
+        }
         Country own = Diplo.own(services, player, true);
         if (own == null) {
             return;
@@ -45,12 +48,27 @@ public final class WarSub implements SubCommand {
             services.messages.send(player, "war-already", "country", target.getName());
             return;
         }
+        long cooldown = services.wars.declareCooldownRemaining(own.getId(), target.getId());
+        if (cooldown > 0) {
+            services.messages.send(player, "war-cooldown", "seconds", String.valueOf(cooldown));
+            return;
+        }
+        int minOnline = services.config.warMinOnlinePlayers();
+        if (services.paths.online(own).size() < minOnline) {
+            services.messages.send(player, "war-min-online", "players", String.valueOf(minOnline));
+            return;
+        }
+        if (services.paths.online(target).size() < minOnline) {
+            services.messages.send(player, "war-target-min-online",
+                    "country", target.getName(), "players", String.valueOf(minOnline));
+            return;
+        }
         if (own.isAllied(target.getId())) {
             services.countries.unally(own, target);
         }
         services.diplomacy.take(own.getId(), Kind.PEACE, target.getId());
         services.diplomacy.take(target.getId(), Kind.PEACE, own.getId());
-        services.countries.declareWar(own, target);
+        services.wars.declareWar(own, target);
         if (services.config.announce("war")) {
             services.messages.broadcast("announce-war", "a", own.getName(), "b", target.getName());
         } else {

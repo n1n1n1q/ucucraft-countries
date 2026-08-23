@@ -27,6 +27,7 @@ replay_pid*
 .gradle/
 build/
 run/
+bin/
 
 # Keep the Gradle wrapper jar despite the *.jar rule above
 !gradle/wrapper/gradle-wrapper.jar

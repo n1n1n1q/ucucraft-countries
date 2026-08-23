@@ -23,9 +23,12 @@ import com.ucucraft.countries.command.sub.InfoSub;
 import com.ucucraft.countries.command.sub.InviteSub;
 import com.ucucraft.countries.command.sub.LeaveSub;
 import com.ucucraft.countries.command.sub.ListSub;
+import com.ucucraft.countries.command.sub.MenuSub;
 import com.ucucraft.countries.command.sub.PathSub;
 import com.ucucraft.countries.command.sub.PeaceSub;
+import com.ucucraft.countries.command.sub.FightSub;
 import com.ucucraft.countries.command.sub.RenameSub;
+import com.ucucraft.countries.command.sub.SurrenderSub;
 import com.ucucraft.countries.command.sub.UnclaimSub;
 import com.ucucraft.countries.command.sub.VaultSub;
 import com.ucucraft.countries.command.sub.WarSub;
@@ -38,6 +41,7 @@ public final class CountryCommand implements TabExecutor {
 
     public CountryCommand(Services services, VaultListener vaultGui) {
         this.services = services;
+        register(new MenuSub(services));
         register(new CreateSub(services));
         register(new InviteSub(services));
         register(new AcceptSub(services));
@@ -54,6 +58,8 @@ public final class CountryCommand implements TabExecutor {
         register(new AllianceSub(services));
         register(new WarSub(services));
         register(new PeaceSub(services));
+        register(new SurrenderSub(services));
+        register(new FightSub(services));
     }
 
     private void register(SubCommand sub) {
@@ -68,7 +74,11 @@ public final class CountryCommand implements TabExecutor {
             return true;
         }
         if (args.length == 0) {
-            sendHelp(player);
+            if (services.guiConfig.enabled() && services.guiConfig.openOnBareCommand()) {
+                services.gui().openMain(player);
+            } else {
+                sendHelp(player);
+            }
             return true;
         }
         SubCommand sub = subs.get(args[0].toLowerCase());
@@ -105,9 +115,9 @@ public final class CountryCommand implements TabExecutor {
 
     private void sendHelp(Player player) {
         services.messages.sendRaw(player, "help-header");
-        for (String key : new String[]{"create", "invite", "accept", "leave",
+        for (String key : new String[]{"menu", "create", "invite", "accept", "leave",
                 "disband", "rename", "info", "list", "era", "path", "claim", "unclaim",
-                "vault", "ally", "war", "peace"}) {
+                "vault", "ally", "war", "peace", "surrender", "fight"}) {
             services.messages.sendRaw(player, "help-" + key);
         }
     }

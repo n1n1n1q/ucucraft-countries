@@ -8,8 +8,8 @@ softdepend: [PlaceholderAPI, dynmap, Titles]
 commands:
   country:
     description: Manage countries.
-    aliases: [c]
-    usage: /country <create|invite|accept|leave|disband|rename|info|list|era|path|claim|unclaim|vault|ally|war|peace>
+    aliases: [c, cmenu]
+    usage: /country <menu|create|invite|accept|leave|disband|rename|info|list|era|path|claim|unclaim|vault|ally|war|peace|surrender|fight>
   accept:
     description: Accept a pending country invite.
     usage: /accept <player>
@@ -20,10 +20,13 @@ commands:
   countryadmin:
     description: Administrate country eras and criteria.
     aliases: [ca]
-    usage: /countryadmin <complete|revoke|setera|setpath|reload> ...
+    usage: /countryadmin <complete|revoke|setera|advance|erainfo|setpath|menu|reload> ...
 permissions:
   countries.use:
     description: Access to base country commands.
+    default: true
+  countries.gui:
+    description: Open the inventory menus.
     default: true
   countries.admin:
     description: Full administrative access.
@@ -31,14 +34,23 @@ permissions:
     children:
       countries.admin.criteria: true
       countries.admin.setera: true
+      countries.admin.advance: true
+      countries.admin.erainfo: true
       countries.admin.setpath: true
       countries.admin.reload: true
       countries.admin.bypassclaim: true
+      countries.gui.admin: true
   countries.admin.criteria:
     description: Complete or revoke admin era criteria.
     default: op
   countries.admin.setera:
-    description: Set a country's era directly.
+    description: Set a country's era directly, by era id or index.
+    default: op
+  countries.admin.advance:
+    description: Force a country through a real era ascension.
+    default: op
+  countries.admin.erainfo:
+    description: Inspect any country's era, limits and unmet requirements.
     default: op
   countries.admin.setpath:
     description: Set a country's path directly.
@@ -49,3 +61,18 @@ permissions:
   countries.admin.bypassclaim:
     description: Bypass land claim protection.
     default: op
+  countries.gui.admin:
+    description: Open the admin menus.
+    default: op
+  countries.war.declare:
+    description: Declare war on another country. Node is built from the configurable permissions.prefix.
+    default: true
+  countries.war.peace:
+    description: Offer or accept peace. Node is built from the configurable permissions.prefix.
+    default: true
+  countries.war.surrender:
+    description: Surrender an active war. Node is built from the configurable permissions.prefix.
+    default: true
+  countries.war.fight:
+    description: Initiate a fight during a war. Node is built from the configurable permissions.prefix.
+    default: true

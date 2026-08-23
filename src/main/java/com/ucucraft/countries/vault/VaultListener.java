@@ -10,6 +10,7 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 
 import com.ucucraft.countries.Services;
+import com.ucucraft.countries.gui.menu.MembersMenu;
 import com.ucucraft.countries.model.Country;
 
 public final class VaultListener implements Listener {
@@ -59,6 +60,19 @@ public final class VaultListener implements Listener {
 
     private void navigate(VaultGui gui, Player player, int slot) {
         int pages = services.vaults.pages();
+        Country country = gui.getCountry();
+        if (services.guiConfig.enabled() && (slot == gui.backSlot() || slot == gui.trustedSlot())) {
+            save(gui, country);
+            boolean trusted = slot == gui.trustedSlot();
+            services.plugin.getServer().getScheduler().runTask(services.plugin, () -> {
+                if (trusted) {
+                    new MembersMenu(services, player, null, country).open();
+                } else {
+                    services.gui().openMain(player);
+                }
+            });
+            return;
+        }
         int target;
         if (slot == gui.getContentSlots() && gui.getPage() > 0) {
             target = gui.getPage() - 1;
@@ -67,9 +81,7 @@ public final class VaultListener implements Listener {
         } else {
             return;
         }
-        Country country = gui.getCountry();
-        gui.writeBack(services.vaults.get(country));
-        services.vaults.save();
+        save(gui, country);
         // Opening an inventory from inside a click event has to wait a tick.
         services.plugin.getServer().getScheduler().runTask(services.plugin,
                 () -> open(player, country, target));
@@ -100,12 +112,12 @@ public final class VaultListener implements Listener {
         services.eras.checkAuto(gui.getCountry());
     }
 
+    private void save(VaultGui gui, Country country) {
+        gui.writeBack(services.vaults.get(country));
+        services.vaults.save();
+    }
+
     public void open(Player player, Country country, int page) {
-        VaultGui gui = new VaultGui(country, services.vaults.get(country), page,
-                services.plugin.getConfig().getInt("vault.rows", 5),
-                services.vaults.pages(),
-                country.canWithdraw(player.getUniqueId()),
-                services.eraMessages);
-        gui.open(player);
+        new VaultGui(services, country, page, country.canWithdraw(player.getUniqueId())).open(player);
     }
 }

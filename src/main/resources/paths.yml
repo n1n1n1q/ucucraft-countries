@@ -2,7 +2,10 @@
 #
 # The founder picks one path with /country path choose <id>. A path grants buffs in
 # 'tiers'; a tier is keyed by an era id from eras.yml, so the milestone cadence is fully
-# yours - the defaults unlock on copper, golden and netherite only (every second era).
+# yours - the defaults unlock on neolithic, bronze and diamond (eras 2, 4 and 6). The
+# neolithic is the earliest a tier can pay off, because it is the first era with claims and
+# a tier placed before it would have its own-claims effects permanently inert. The final
+# era carries no tier; give every path a fourth one keyed to netherite-age to change that.
 #
 # Adding a path: copy any block under 'paths', give it a new id, display and tiers.
 # Moving a milestone: rename a tier key to another era id from eras.yml.
@@ -51,7 +54,7 @@ paths:
     description:
       - "<gray>Offense and defense in one identity: hit harder, hold your land longer."
     tiers:
-      copper-age:
+      neolithic:
         display: "<gold>Foundation</gold>"
         description:
           - "<gray>+1 attack damage and faster weapon recovery"
@@ -75,7 +78,7 @@ paths:
             amount: 2.0
             operation: add_number
             scope: own-claims
-      gold-age:
+      bronze-age:
         display: "<yellow>Growth</yellow>"
         description:
           - "<gray>-15% damage taken on your own land, -50% from explosions (siege resistance)"
@@ -107,7 +110,7 @@ paths:
               - potion: SPEED
                 amplifier: 0
                 seconds: 60
-      netherite-age:
+      diamond-age:
         display: "<dark_red>Capstone</dark_red>"
         description:
           - "<gray>+20% knockback resistance while at war"
@@ -144,7 +147,7 @@ paths:
     description:
       - "<gray>Raiders and infiltrators: fastest in the dark, deadliest on foreign soil."
     tiers:
-      copper-age:
+      neolithic:
         display: "<gold>Foundation</gold>"
         description:
           - "<gray>Move at near-walking speed while sneaking"
@@ -159,7 +162,7 @@ paths:
             amount: 0.01
             operation: add_number
             scope: night
-      gold-age:
+      bronze-age:
         display: "<yellow>Growth</yellow>"
         description:
           - "<gray>Night vision after dark"
@@ -173,7 +176,7 @@ paths:
             direction: dealt
             multiplier: 1.15
             scope: enemy-claims
-      netherite-age:
+      diamond-age:
         display: "<dark_purple>Capstone</dark_purple>"
         description:
           - "<gray>Turn invisible while sneaking on foreign land"
@@ -206,7 +209,7 @@ paths:
     description:
       - "<gray>Builders and miners: more output per swing, cheaper ascensions."
     tiers:
-      copper-age:
+      neolithic:
         display: "<gold>Foundation</gold>"
         description:
           - "<gray>Haste on your own land"
@@ -237,7 +240,7 @@ paths:
               - DEEPSLATE_EMERALD_ORE
               - NETHER_GOLD_ORE
               - NETHER_QUARTZ_ORE
-      gold-age:
+      bronze-age:
         display: "<yellow>Growth</yellow>"
         description:
           - "<gray>Era resource requirements cost 10% less"
@@ -251,7 +254,7 @@ paths:
             potion: HASTE
             amplifier: 1
             scope: underground
-      netherite-age:
+      diamond-age:
         display: "<gold>Capstone</gold>"
         description:
           - "<gray>Era resource requirements cost a further 15% less"
@@ -277,7 +280,7 @@ paths:
     description:
       - "<gray>Merchants and settlers: the widest borders and the fattest caravans."
     tiers:
-      copper-age:
+      neolithic:
         display: "<gold>Foundation</gold>"
         description:
           - "<gray>+4 chunks, +1 chunk per member"
@@ -290,7 +293,7 @@ paths:
             attribute: LUCK
             amount: 1.0
             operation: add_number
-      gold-age:
+      bronze-age:
         display: "<yellow>Growth</yellow>"
         description:
           - "<gray>+6 more chunks, +1 more chunk per member"
@@ -301,7 +304,7 @@ paths:
             per-member: 1
           - type: era-cost
             multiplier: 0.9
-      netherite-age:
+      diamond-age:
         display: "<green>Capstone</green>"
         description:
           - "<gray>+12 more chunks, +2 more chunks per member"
@@ -331,7 +334,7 @@ paths:
     description:
       - "<gray>Peacekeepers: a nation that is hard to hurt for as long as it stays at peace."
     tiers:
-      copper-age:
+      neolithic:
         display: "<gold>Foundation</gold>"
         description:
           - "<gray>+1 heart"
@@ -345,7 +348,7 @@ paths:
             direction: taken
             multiplier: 0.95
             scope: at-peace
-      gold-age:
+      bronze-age:
         display: "<yellow>Growth</yellow>"
         description:
           - "<gray>-15% damage taken while at peace, +4 chunks"
@@ -359,7 +362,7 @@ paths:
             flat: 4
           - type: era-cost
             multiplier: 0.95
-      netherite-age:
+      diamond-age:
         display: "<aqua>Capstone</aqua>"
         description:
           - "<gray>+2 more hearts while at peace"

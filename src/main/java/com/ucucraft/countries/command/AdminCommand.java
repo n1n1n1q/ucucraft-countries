@@ -9,6 +9,7 @@ import org.bukkit.command.TabExecutor;
 import org.jetbrains.annotations.NotNull;
 
 import com.ucucraft.countries.Services;
+import com.ucucraft.countries.command.sub.Claims;
 import com.ucucraft.countries.era.Era;
 import com.ucucraft.countries.era.requirement.AdminRequirement;
 import com.ucucraft.countries.era.requirement.Requirement;
@@ -34,7 +35,10 @@ public final class AdminCommand implements TabExecutor {
             case "complete" -> criteria(sender, args, true);
             case "revoke" -> criteria(sender, args, false);
             case "setera" -> setEra(sender, args);
+            case "advance" -> advance(sender, args);
+            case "erainfo" -> eraInfo(sender, args);
             case "setpath" -> setPath(sender, args);
+            case "menu" -> menu(sender);
             case "reload" -> reload(sender);
             default -> services.eraMessages.send(sender, "admin-usage");
         }
@@ -119,17 +123,107 @@ public final class AdminCommand implements TabExecutor {
         if (target == null) {
             return;
         }
-        String eraId = args[args.length - 1];
-        Era era = services.eras.registry().byId(eraId);
+        String token = args[args.length - 1];
+        Era era = resolveEra(sender, token);
         if (era == null) {
-            services.eraMessages.send(sender, "admin-era-not-found", "era", eraId);
             return;
         }
         target.setEraIndex(era.getIndex());
         target.setEraSince(System.currentTimeMillis());
         services.countries.save();
-        services.eraMessages.send(sender, "admin-era-set",
-                "country", target.getName(), "era", era.getDisplay());
+        services.eraMessages.send(sender, "admin-era-set", "country", target.getName(),
+                "era", era.getDisplay(), "index", String.valueOf(era.getIndex()));
+    }
+
+    /** Accepts an era id from eras.yml or its 0-based index (the value stored in countries.yml). */
+    private Era resolveEra(CommandSender sender, String token) {
+        Era era = services.eras.registry().byId(token);
+        if (era != null) {
+            return era;
+        }
+        int size = services.eras.registry().size();
+        try {
+            int index = Integer.parseInt(token);
+            // byIndex clamps, so range is checked here to reject a typo instead of silently
+            // landing on the first or last era.
+            if (index < 0 || index >= size) {
+                services.eraMessages.send(sender, "admin-era-bad-index",
+                        "index", token, "max", String.valueOf(size - 1));
+                return null;
+            }
+            return services.eras.registry().byIndex(index);
+        } catch (NumberFormatException ignored) {
+            services.eraMessages.send(sender, "admin-era-not-found", "era", token);
+            return null;
+        }
+    }
+
+    private void advance(CommandSender sender, String[] args) {
+        if (denied(sender, "countries.admin.advance")) {
+            return;
+        }
+        if (args.length < 2) {
+            services.eraMessages.send(sender, "admin-usage");
+            return;
+        }
+        Country target = country(sender, NameArgs.join(args, 1, args.length));
+        if (target == null) {
+            return;
+        }
+        if (services.eras.nextEra(target) == null) {
+            services.eraMessages.send(sender, "admin-advance-max", "country", target.getName());
+            return;
+        }
+        if (!services.eras.tryAdvance(target)) {
+            services.eraMessages.send(sender, "admin-advance-not-ready", "country", target.getName());
+            for (Requirement requirement : services.eras.unmet(target)) {
+                services.eraMessages.sendRaw(sender, "era-req-unmet",
+                        "text", requirement.describe(services.eraMessages, target));
+            }
+            return;
+        }
+        services.eraMessages.send(sender, "admin-advanced", "country", target.getName(),
+                "era", services.eras.eraOf(target).getDisplay());
+    }
+
+    private void eraInfo(CommandSender sender, String[] args) {
+        if (denied(sender, "countries.admin.erainfo")) {
+            return;
+        }
+        if (args.length < 2) {
+            services.eraMessages.send(sender, "admin-usage");
+            return;
+        }
+        Country target = country(sender, NameArgs.join(args, 1, args.length));
+        if (target == null) {
+            return;
+        }
+        Era era = services.eras.eraOf(target);
+        services.eraMessages.sendRaw(sender, "admin-erainfo-header", "country", target.getName());
+        services.eraMessages.sendRaw(sender, "admin-erainfo-era", "era", era.getDisplay(),
+                "index", String.valueOf(era.getIndex()),
+                "max", String.valueOf(services.eras.registry().size() - 1));
+        services.eraMessages.sendRaw(sender, "admin-erainfo-claims",
+                "claims", String.valueOf(services.claims.count(target.getId())),
+                "limit", Claims.limitText(services, services.claims.limit(target)));
+        services.eraMessages.sendRaw(sender, "admin-erainfo-classes",
+                "cap", String.valueOf(services.eras.classLevelCap(target)),
+                "classes", String.join(", ", services.eras.unlockedClasses(target)));
+        Era next = services.eras.nextEra(target);
+        if (next == null) {
+            services.eraMessages.sendRaw(sender, "era-max");
+            return;
+        }
+        services.eraMessages.sendRaw(sender, "era-next-header", "era", next.getDisplay());
+        if (next.getRequirements().isEmpty()) {
+            services.eraMessages.sendRaw(sender, "era-req-none");
+            return;
+        }
+        for (Requirement requirement : next.getRequirements()) {
+            services.eraMessages.sendRaw(sender,
+                    requirement.isMet(target) ? "era-req-met" : "era-req-unmet",
+                    "text", requirement.describe(services.eraMessages, target));
+        }
     }
 
     private void setPath(CommandSender sender, String[] args) {
@@ -160,16 +254,30 @@ public final class AdminCommand implements TabExecutor {
                 "country", target.getName(), "path", path.getDisplay());
     }
 
+    private void menu(CommandSender sender) {
+        if (denied(sender, "countries.gui.admin")) {
+            return;
+        }
+        if (sender instanceof org.bukkit.entity.Player player) {
+            services.gui().open(player, "admin", null);
+        } else {
+            services.messages.send(sender, "player-only");
+        }
+    }
+
     private void reload(CommandSender sender) {
         if (denied(sender, "countries.admin.reload")) {
             return;
         }
         services.plugin.reloadConfig();
+        services.guiConfig.load();
         services.eras.registry().load();
         services.paths.registry().load(services.eras.registry());
+        services.warEffects.registry().load();
         services.messages.load(services.config.language(), services.config.prefix());
         services.eraMessages.load(services.config.language(), services.config.eraPrefix());
         services.pathMessages.load(services.config.language(), services.config.pathPrefix());
+        services.guiMessages.load(services.config.language(), services.config.guiPrefix());
         services.eraMessages.send(sender, "admin-reloaded");
     }
 
@@ -177,9 +285,10 @@ public final class AdminCommand implements TabExecutor {
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                       @NotNull String label, @NotNull String[] args) {
         if (args.length == 1) {
-            return List.of("complete", "revoke", "setera", "setpath", "reload");
+            return List.of("complete", "revoke", "setera", "advance", "erainfo",
+                    "setpath", "menu", "reload");
         }
-        if (args.length < 2 || "reload".equalsIgnoreCase(args[0])) {
+        if (args.length < 2 || "reload".equalsIgnoreCase(args[0]) || "menu".equalsIgnoreCase(args[0])) {
             return List.of();
         }
         // The country name may span several arguments, so offer both the next word of a name
@@ -206,6 +315,7 @@ public final class AdminCommand implements TabExecutor {
             case "setera" -> {
                 for (Era era : services.eras.registry().all()) {
                     ids.add(era.getId());
+                    ids.add(String.valueOf(era.getIndex()));
                 }
             }
             case "setpath" -> {

@@ -31,6 +31,15 @@ final class Diplo {
         return country;
     }
 
+    /** node is appended to the configurable permissions.prefix, e.g. "war.declare". */
+    static boolean denied(Services services, Player player, String node) {
+        if (player.hasPermission(services.config.permissionPrefix() + "." + node)) {
+            return false;
+        }
+        services.messages.send(player, "no-permission");
+        return true;
+    }
+
     static Country target(Services services, Player player, String name) {
         Country target = services.countries.getByName(name);
         if (target == null) {

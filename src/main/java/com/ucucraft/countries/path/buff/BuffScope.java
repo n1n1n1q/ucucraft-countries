@@ -33,6 +33,10 @@ public final class BuffScope {
         return conditions.isEmpty() ? ALWAYS : new BuffScope(conditions);
     }
 
+    public List<Condition> conditions() {
+        return conditions;
+    }
+
     public boolean test(BuffContext context) {
         for (Condition condition : conditions) {
             if (!condition.test(context)) {

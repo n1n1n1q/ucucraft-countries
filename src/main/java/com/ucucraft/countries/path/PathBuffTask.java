@@ -64,6 +64,7 @@ public final class PathBuffTask implements Runnable {
         UUID uuid = player.getUniqueId();
         Set<Attribute> touched = new HashSet<>(attributes.getOrDefault(uuid, Set.of()));
         touched.addAll(wanted.keySet());
+        boolean maxHealthChanged = touched.contains(Attribute.MAX_HEALTH);
         for (Attribute attribute : touched) {
             AttributeInstance instance = player.getAttribute(attribute);
             if (instance == null) {
@@ -72,6 +73,12 @@ public final class PathBuffTask implements Runnable {
             Map<Operation, Double> amounts = wanted.getOrDefault(attribute, Map.of());
             for (Operation operation : Operation.values()) {
                 sync(instance, key(attribute, operation), operation, amounts.get(operation));
+            }
+        }
+        if (maxHealthChanged) {
+            double maxHealth = player.getAttribute(Attribute.MAX_HEALTH).getValue();
+            if (player.getHealth() > maxHealth) {
+                player.setHealth(maxHealth);
             }
         }
         if (wanted.isEmpty()) {

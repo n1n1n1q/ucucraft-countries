@@ -10,11 +10,14 @@ import org.bukkit.potion.PotionEffect;
 
 import com.ucucraft.countries.claim.ClaimManager;
 import com.ucucraft.countries.config.Messages;
+import com.ucucraft.countries.config.PluginConfig;
 import com.ucucraft.countries.manager.CountryManager;
 import com.ucucraft.countries.model.Country;
 import com.ucucraft.countries.path.buff.AbilityBuff;
 import com.ucucraft.countries.path.buff.BuffContext;
 import com.ucucraft.countries.path.buff.PathBuff;
+import com.ucucraft.countries.war.WarEffectManager;
+import com.ucucraft.countries.war.WarPermissionGate;
 
 public final class PathManager {
 
@@ -25,12 +28,19 @@ public final class PathManager {
     private final PathRegistry registry;
     private final CountryManager countries;
     private final ClaimManager claims;
+    private final PluginConfig config;
+    private final WarEffectManager warEffects;
+    private final WarPermissionGate warGate;
     private final Messages lang;
 
-    public PathManager(PathRegistry registry, CountryManager countries, ClaimManager claims, Messages lang) {
+    public PathManager(PathRegistry registry, CountryManager countries, ClaimManager claims, PluginConfig config,
+                       WarEffectManager warEffects, WarPermissionGate warGate, Messages lang) {
         this.registry = registry;
         this.countries = countries;
         this.claims = claims;
+        this.config = config;
+        this.warEffects = warEffects;
+        this.warGate = warGate;
         this.lang = lang;
     }
 
@@ -76,7 +86,7 @@ public final class PathManager {
     /** Buffs of the given kind whose scope currently holds for that player. */
     public <T extends PathBuff> List<T> active(Player player, Country country, Class<T> type) {
         List<T> all = registry.buffs(country, type);
-        if (all.isEmpty() || !enabled()) {
+        if (all.isEmpty() || !enabled() || warEffects.pathBuffsSuppressed(country)) {
             return List.of();
         }
         BuffContext context = context(player, country);
@@ -120,7 +130,11 @@ public final class PathManager {
         if (cooldownLeft(country, ability) > 0) {
             return AbilityResult.ON_COOLDOWN;
         }
-        if (!ability.scope().test(context(player, country))) {
+        BuffContext context = context(player, country);
+        if (!ability.scope().test(context)) {
+            return AbilityResult.UNAVAILABLE;
+        }
+        if (!skillsAllowed(country, context.owner())) {
             return AbilityResult.UNAVAILABLE;
         }
         List<Player> targets = targets(player, country, ability);
@@ -144,6 +158,15 @@ public final class PathManager {
                     "ability", ability.display());
         }
         return AbilityResult.OK;
+    }
+
+    /** False when standing on another country's land where the "skills" protection blocks abilities. */
+    private boolean skillsAllowed(Country country, UUID owner) {
+        if (owner == null || owner.equals(country.getId()) || !config.claimProtectionSkills()) {
+            return true;
+        }
+        Boolean override = warGate.permission(owner, country.getId(), "skills");
+        return override != null && override;
     }
 
     private List<Player> targets(Player player, Country country, AbilityBuff ability) {
