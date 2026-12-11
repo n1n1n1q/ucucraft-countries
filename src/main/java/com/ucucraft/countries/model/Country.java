@@ -22,6 +22,11 @@ public final class Country {
     private final Set<String> completedCriteria = new LinkedHashSet<>();
     private final Map<String, Long> abilityCooldowns = new LinkedHashMap<>();
     private int eraIndex;
+    private int activeEraMinutes;
+
+    public int getActiveEraMinutes() { return activeEraMinutes; }
+    public void setActiveEraMinutes(int minutes) { activeEraMinutes = Math.max(0, minutes); }
+
     private long eraSince = System.currentTimeMillis();
     private String pathId;
     private long pathSince;

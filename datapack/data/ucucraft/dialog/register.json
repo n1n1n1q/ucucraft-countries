@@ -1,0 +1,181 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "text": "Country Register",
+    "color": "#e9be72"
+  },
+  "pause": false,
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:writable_book"
+      },
+      "width": 36,
+      "height": 36,
+      "show_decoration": false,
+      "description": {
+        "type": "minecraft:plain_message",
+        "contents": {
+          "text": "Use the country field for charters and the player field for invitations.",
+          "color": "#c3dbcf"
+        },
+        "width": 235
+      }
+    }
+  ],
+  "columns": 2,
+  "actions": [
+    {
+      "label": {
+        "text": "My country",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Show your country record",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "/country info"
+      }
+    },
+    {
+      "label": {
+        "text": "Look up country",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Open the named country record",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:dynamic/run_command",
+        "template": "/country info $(nation)"
+      }
+    },
+    {
+      "label": {
+        "text": "Found country",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Use the country name above",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:dynamic/run_command",
+        "template": "/country create $(nation)"
+      }
+    },
+    {
+      "label": {
+        "text": "Rename country",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Give your country this name",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:dynamic/run_command",
+        "template": "/country rename $(nation)"
+      }
+    },
+    {
+      "label": {
+        "text": "Invite player",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Invite the named player",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:dynamic/run_command",
+        "template": "/country invite $(person)"
+      }
+    },
+    {
+      "label": {
+        "text": "Accept invitation",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Enter the inviting player’s name",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:dynamic/run_command",
+        "template": "/country accept $(person)"
+      }
+    },
+    {
+      "label": {
+        "text": "Leave country",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Review before leaving",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "ucucraft:leave"
+      }
+    },
+    {
+      "label": {
+        "text": "Disband country",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Review before dissolving the country",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "ucucraft:disband"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "type": "minecraft:text",
+      "key": "nation",
+      "label": "Country name",
+      "max_length": 24,
+      "width": 250
+    },
+    {
+      "type": "minecraft:text",
+      "key": "person",
+      "label": "Player name",
+      "max_length": 16,
+      "width": 250
+    }
+  ],
+  "exit_action": {
+    "label": {
+      "text": "‹  Charter Hall",
+      "color": "#f2e4c6"
+    },
+    "tooltip": {
+      "text": "Return to the country directory",
+      "color": "#b6d7c9"
+    },
+    "width": 146,
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "ucucraft:charter"
+    }
+  }
+}

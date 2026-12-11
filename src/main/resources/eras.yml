@@ -11,18 +11,22 @@
 #
 # Requirement types:
 #   resource    items: { MATERIAL: amount, ... }   (consumed on ascension)
+#   resource_choice    items: { MATERIAL: amount, ... }   (first fully funded option is consumed)
 #   statistic   statistic: <Bukkit Statistic>, material/entity: <optional>, amount: N,
 #               scope: total (sum of members) | any (best single member)
+#   active_minutes minutes: N   (one country minute per minute with an active member)
 #   time_in_era hours: N
 #   members     amount: N
 #   admin       id: <criteria-id>, display: "<text>"   (closed via /countryadmin complete)
 
 settings:
+  # Index order used by saves from the six-era preset before era IDs were stored.
+  legacy-era-order: [stone-age, copper-age, iron-age, gold-age, diamond-age, netherite-age]
   starting-era:
     # relative -> mean era of existing countries minus 'offset'
     # lowest   -> always the first era
     # fixed    -> always the era named in 'fixed'
-    mode: relative
+    mode: lowest
     offset: 3
     fixed: stone-age
   # Ascend automatically the moment the last requirement is satisfied.
@@ -40,7 +44,22 @@ eras:
     display: "<gray>Stone Age</gray>"
     unlocks: []
     requirements: []
+    vault-caps: { copper: 32, iron: 8, gold: 4, diamond: 2 }
     base-chunk-limit: 4
+    additional-chunks-per-player: 1
+
+  - id: settlement
+    display: "<green>Settlement</green>"
+    unlocks: [BARREL, SMOKER, CAMPFIRE]
+    requirements:
+      - type: active_minutes
+        minutes: 15
+      - type: resource_choice
+        items: { COBBLESTONE: 96, COBBLED_DEEPSLATE: 96, SANDSTONE: 48, GRAVEL: 96 }
+      - type: resource_choice
+        items: { BREAD: 12, COOKED_COD: 12, BAKED_POTATO: 16, COOKED_BEEF: 8, DRIED_KELP: 48 }
+    vault-caps: { copper: 64, iron: 16, gold: 8, diamond: 4 }
+    base-chunk-limit: 6
     additional-chunks-per-player: 1
 
   - id: copper-age
@@ -48,19 +67,43 @@ eras:
     unlocks:
       - COPPER_INGOT
       - COPPER_BLOCK
+      - COPPER_SWORD
+      - COPPER_AXE
+      - COPPER_PICKAXE
+      - COPPER_SHOVEL
+      - COPPER_HOE
+      - COPPER_HELMET
+      - COPPER_CHESTPLATE
+      - COPPER_LEGGINGS
+      - COPPER_BOOTS
+      - COPPER_SPEAR
       - CUT_COPPER
       - LIGHTNING_ROD
     requirements:
+      - type: active_minutes
+        minutes: 30
       - type: resource
-        items:
-          COBBLESTONE: 128
-          OAK_LOG: 64
-      - type: statistic
-        statistic: MINE_BLOCK
-        material: STONE
-        amount: 200
-        scope: total
+        items: { FURNACE: 4 }
+      - type: resource_choice
+        items: { CHARCOAL: 32, COAL: 32, DRIED_KELP_BLOCK: 12 }
+      - type: resource_choice
+        items: { RAW_COPPER: 24, BRICK: 48, GLASS: 64 }
+    vault-caps: { copper: 128, iron: 32, gold: 16, diamond: 8 }
     base-chunk-limit: 8
+    additional-chunks-per-player: 2
+
+  - id: foundry-age
+    display: "<red>Foundry Age</red>"
+    unlocks: [BLAST_FURNACE, STONECUTTER, SMITHING_TABLE]
+    requirements:
+      - type: active_minutes
+        minutes: 45
+      - type: resource_choice
+        items: { COPPER_INGOT: 64, BRICK: 96, SMOOTH_STONE: 96 }
+      - type: resource_choice
+        items: { CHARCOAL: 48, COAL: 48, DRIED_KELP_BLOCK: 16 }
+    vault-caps: { copper: 192, iron: 64, gold: 24, diamond: 12 }
+    base-chunk-limit: 10
     additional-chunks-per-player: 2
 
   - id: iron-age
@@ -71,6 +114,9 @@ eras:
       - IRON_PICKAXE
       - IRON_SWORD
       - IRON_AXE
+      - IRON_HOE
+      - IRON_SHOVEL
+      - IRON_SPEAR
       - IRON_CHESTPLATE
       - IRON_HELMET
       - IRON_LEGGINGS
@@ -78,17 +124,15 @@ eras:
       - ANVIL
       - SHIELD
     requirements:
-      - type: resource
-        items:
-          COPPER_INGOT: 64
-          COBBLESTONE: 256
-      - type: members
-        amount: 2
-      - type: time_in_era
-        hours: 2
-      - type: admin
-        id: town-hall
-        display: "Build a town hall"
+      - type: active_minutes
+        minutes: 90
+      - type: resource_choice
+        items: { COPPER_BLOCK: 16, STONE_BRICKS: 192, DEEPSLATE_BRICKS: 160 }
+      - type: resource_choice
+        items: { RAW_IRON: 24, LEATHER: 40, COOKED_COD: 64 }
+      - type: resource_choice
+        items: { CHARCOAL: 64, COAL: 64, DRIED_KELP_BLOCK: 24 }
+    vault-caps: { copper: 256, iron: 192, gold: 48, diamond: 16 }
     base-chunk-limit: 12
     additional-chunks-per-player: 2
 
@@ -102,16 +146,11 @@ eras:
       - BREWING_STAND
       - ENCHANTING_TABLE
     requirements:
+      - type: resource_choice
+        items: { IRON_INGOT: 96, COOKED_COD: 160, LEATHER: 96 }
       - type: resource
-        items:
-          IRON_INGOT: 128
-          COAL: 128
-      - type: statistic
-        statistic: MOB_KILLS
-        amount: 250
-        scope: total
-      - type: time_in_era
-        hours: 6
+        items: { BOOK: 12 }
+    vault-caps: { copper: 384, iron: 384, gold: 128, diamond: 32 }
     base-chunk-limit: 16
     additional-chunks-per-player: 3
 
@@ -130,17 +169,11 @@ eras:
       - OBSIDIAN
       - ENDER_CHEST
     requirements:
+      - type: resource_choice
+        items: { GOLD_INGOT: 64, LAPIS_LAZULI: 128, AMETHYST_SHARD: 128, BONE_BLOCK: 32 }
       - type: resource
-        items:
-          GOLD_INGOT: 128
-          IRON_BLOCK: 32
-      - type: members
-        amount: 4
-      - type: time_in_era
-        hours: 12
-      - type: admin
-        id: great-mine
-        display: "Excavate a great mine"
+        items: { GLASS: 96 }
+    vault-caps: { copper: 512, iron: 512, gold: 256, diamond: 96 }
     base-chunk-limit: 20
     additional-chunks-per-player: 3
 
@@ -159,20 +192,9 @@ eras:
       - BEACON
       - ELYTRA
     requirements:
+      - type: resource_choice
+        items: { DIAMOND: 32, EMERALD: 128, AMETHYST_BLOCK: 96, GOLD_BLOCK: 24 }
       - type: resource
-        items:
-          DIAMOND: 64
-          ANCIENT_DEBRIS: 16
-          OBSIDIAN: 64
-      - type: statistic
-        statistic: MINE_BLOCK
-        material: ANCIENT_DEBRIS
-        amount: 32
-        scope: total
-      - type: time_in_era
-        hours: 24
-      - type: admin
-        id: grand-monument
-        display: "Raise a grand monument"
+        items: { BLAZE_ROD: 16 }
     base-chunk-limit: 24
     additional-chunks-per-player: 4

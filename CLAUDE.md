@@ -1,0 +1,7 @@
+# UCUCraft Countries agent guide
+
+Start with `src/main/resources/eras.yml` for milestones and reserves. Ship IDs map to era IDs under `blockships.eras` in `src/main/resources/config.yml`. `BlockShipsGate` handles recipes and provides `ShipEraAccess` to the fleet plugin. Keep stable era IDs when reordering the progression.
+
+[Country commands and configuration](docs/README.md) · [Datapack dialogs](datapack) · [Workspace map](https://github.com/n1n1n1q/ucucraft-map/blob/main/WORKSPACE_MAP.md)
+
+Build from this checkout with Java 25 and `sh gradlew build`.

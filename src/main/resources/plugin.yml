@@ -1,9 +1,9 @@
 name: Countries
 version: '${version}'
 main: com.ucucraft.countries.CountriesPlugin
-api-version: '26.2'
+api-version: '26.4'
 author: ucucraft
-description: Create and manage countries.
+description: Countries, claims, diplomacy, shared vaults, and era-based equipment and ship unlocks for Paper.
 softdepend: [PlaceholderAPI, dynmap, Titles]
 commands:
   country:

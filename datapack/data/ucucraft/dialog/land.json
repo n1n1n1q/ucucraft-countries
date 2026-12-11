@@ -1,0 +1,75 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "text": "Land Office",
+    "color": "#e9be72"
+  },
+  "pause": false,
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:map"
+      },
+      "width": 36,
+      "height": 36,
+      "show_decoration": false,
+      "description": {
+        "type": "minecraft:plain_message",
+        "contents": {
+          "text": "Land actions apply to the chunk under your feet.",
+          "color": "#c3dbcf"
+        },
+        "width": 235
+      }
+    }
+  ],
+  "columns": 2,
+  "actions": [
+    {
+      "label": {
+        "text": "Claim chunk",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Add this chunk to your country",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "/country claim"
+      }
+    },
+    {
+      "label": {
+        "text": "Release chunk",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Review before releasing this chunk",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "ucucraft:release"
+      }
+    }
+  ],
+  "exit_action": {
+    "label": {
+      "text": "‹  Charter Hall",
+      "color": "#f2e4c6"
+    },
+    "tooltip": {
+      "text": "Return to the country directory",
+      "color": "#b6d7c9"
+    },
+    "width": 146,
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "ucucraft:charter"
+    }
+  }
+}

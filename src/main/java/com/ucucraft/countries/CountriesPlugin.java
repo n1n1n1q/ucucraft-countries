@@ -14,6 +14,8 @@ import com.ucucraft.countries.command.AcceptCommand;
 import com.ucucraft.countries.command.AdminCommand;
 import com.ucucraft.countries.command.CountryCommand;
 import com.ucucraft.countries.command.PathCommand;
+import com.ucucraft.countries.api.ShipEraAccess;
+import com.ucucraft.countries.era.BlockShipsGate;
 import com.ucucraft.countries.config.Messages;
 import com.ucucraft.countries.config.PluginConfig;
 import com.ucucraft.countries.era.EraGateListener;
@@ -30,10 +32,7 @@ import com.ucucraft.countries.path.PathDropListener;
 import com.ucucraft.countries.path.PathManager;
 import com.ucucraft.countries.path.PathRegistry;
 import com.ucucraft.countries.storage.CountryStorage;
-import com.ucucraft.countries.title.CountryAreaProvider;
-import com.ucucraft.titles.TitlesProvider;
-import com.ucucraft.titles.location.LocationTitleService;
-import com.ucucraft.countries.vault.VaultListener;
+import com.ucucraft.countries.title.TitleIntegration;
 import com.ucucraft.countries.vault.VaultManager;
 import com.ucucraft.countries.vault.VaultStorage;
 
@@ -46,7 +45,7 @@ public final class CountriesPlugin extends JavaPlugin {
     private ClaimManager claims;
     private CountryPlaceholders placeholders;
     private DynmapHook dynmap;
-    private LocationTitleService locations;
+    private Runnable detachTitles;
 
     @Override
     public void onEnable() {
@@ -65,11 +64,6 @@ public final class CountriesPlugin extends JavaPlugin {
         Messages pathMessages = new Messages(this, "lang/paths");
         pathMessages.load(config.language(), config.pathPrefix());
 
-        countries = new CountryManager(config, new CountryStorage(this));
-        countries.load();
-        invites = new InviteManager(config);
-        diplomacy = new DiplomacyManager(config);
-
         vaults = new VaultManager(config, new VaultStorage(this));
         vaults.load();
 
@@ -77,6 +71,11 @@ public final class CountriesPlugin extends JavaPlugin {
         EraRegistry registry = new EraRegistry(this, vaults, pathRegistry);
         registry.load();
         pathRegistry.load(registry);
+
+        countries = new CountryManager(config, new CountryStorage(this, registry));
+        countries.load();
+        invites = new InviteManager(config);
+        diplomacy = new DiplomacyManager(config);
 
         claims = new ClaimManager(config, new ClaimStorage(this), registry, pathRegistry);
         claims.load();
@@ -96,8 +95,9 @@ public final class CountriesPlugin extends JavaPlugin {
             placeholders.register();
         }
 
-        VaultListener vaultListener = new VaultListener(services);
-        getServer().getPluginManager().registerEvents(vaultListener, this);
+        BlockShipsGate shipGate = new BlockShipsGate(services);
+        getServer().getServicesManager().register(ShipEraAccess.class, shipGate, this, ServicePriority.Normal);
+        getServer().getPluginManager().registerEvents(shipGate, this);
         getServer().getPluginManager().registerEvents(new EraGateListener(services), this);
         getServer().getPluginManager().registerEvents(new ClaimProtectionListener(services), this);
 
@@ -109,18 +109,18 @@ public final class CountriesPlugin extends JavaPlugin {
                     new PathBuffTask(this, paths, countries), buffInterval, buffInterval);
         }
 
-        locations = getServer().getPluginManager().isPluginEnabled("Titles")
-                ? TitlesProvider.locations() : null;
-        if (locations != null) {
-            locations.register(this, new CountryAreaProvider(services));
-        } else {
-            getLogger().info("Titles plugin not found; location titles are disabled.");
+        if (getServer().getPluginManager().isPluginEnabled("Titles")) {
+            detachTitles = java.util.ServiceLoader.load(TitleIntegration.class, getClass().getClassLoader())
+                    .findFirst().map(adapter -> adapter.register(services)).orElse(null);
+            if (detachTitles == null) getLogger().info("Location titles unavailable in this build.");
         }
 
-        bind("country", new CountryCommand(services, vaultListener));
+        bind("country", new CountryCommand(services));
         bind("accept", new AcceptCommand(services));
         bind("path", new PathCommand(services));
         bind("countryadmin", new AdminCommand(services));
+
+        getServer().getScheduler().runTaskTimer(this, () -> eras.tickActivity(getServer().getOnlinePlayers()), 1200L, 1200L);
 
         long sweep = Math.max(1L, config.inviteSweepSeconds()) * 20L;
         getServer().getScheduler().runTaskTimer(this, () -> {
@@ -148,8 +148,8 @@ public final class CountriesPlugin extends JavaPlugin {
         if (dynmap != null) {
             dynmap.disable();
         }
-        if (locations != null) {
-            locations.unregister(this);
+        if (detachTitles != null) {
+            detachTitles.run();
         }
         getServer().getServicesManager().unregisterAll(this);
         if (countries != null) {

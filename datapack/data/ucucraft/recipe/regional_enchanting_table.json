@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "minecraft:book",
+    "#": "minecraft:stone_bricks",
+    "G": [
+      "minecraft:amethyst_shard",
+      "minecraft:lapis_lazuli",
+      "minecraft:gold_ingot"
+    ]
+  },
+  "pattern": [
+    " B ",
+    "G#G",
+    "###"
+  ],
+  "result": {
+    "id": "minecraft:enchanting_table"
+  }
+}

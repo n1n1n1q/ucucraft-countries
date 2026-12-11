@@ -29,14 +29,14 @@ import com.ucucraft.countries.command.sub.RenameSub;
 import com.ucucraft.countries.command.sub.UnclaimSub;
 import com.ucucraft.countries.command.sub.VaultSub;
 import com.ucucraft.countries.command.sub.WarSub;
-import com.ucucraft.countries.vault.VaultListener;
+import com.ucucraft.countries.vault.CountryDialogs;
 
 public final class CountryCommand implements TabExecutor {
 
     private final Services services;
     private final Map<String, SubCommand> subs = new LinkedHashMap<>();
 
-    public CountryCommand(Services services, VaultListener vaultGui) {
+    public CountryCommand(Services services) {
         this.services = services;
         register(new CreateSub(services));
         register(new InviteSub(services));
@@ -50,7 +50,7 @@ public final class CountryCommand implements TabExecutor {
         register(new PathSub(services));
         register(new ClaimSub(services));
         register(new UnclaimSub(services));
-        register(new VaultSub(services, vaultGui));
+        register(new VaultSub(services));
         register(new AllianceSub(services));
         register(new WarSub(services));
         register(new PeaceSub(services));
@@ -68,6 +68,10 @@ public final class CountryCommand implements TabExecutor {
             return true;
         }
         if (args.length == 0) {
+            if (!CountryDialogs.show(player, "charter")) sendHelp(player);
+            return true;
+        }
+        if ("help".equalsIgnoreCase(args[0])) {
             sendHelp(player);
             return true;
         }

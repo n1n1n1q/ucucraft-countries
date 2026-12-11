@@ -1,5 +1,6 @@
 package com.ucucraft.countries.command;
 
+import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -126,6 +127,7 @@ public final class AdminCommand implements TabExecutor {
             return;
         }
         target.setEraIndex(era.getIndex());
+        target.setActiveEraMinutes(0);
         target.setEraSince(System.currentTimeMillis());
         services.countries.save();
         services.eraMessages.send(sender, "admin-era-set",
@@ -165,7 +167,18 @@ public final class AdminCommand implements TabExecutor {
             return;
         }
         services.plugin.reloadConfig();
-        services.eras.registry().load();
+        var registry = services.eras.registry();
+        var saved = new HashMap<Country, String>();
+        for (Country country : services.countries.allSorted()) {
+            var era = registry.byIndex(country.getEraIndex());
+            if (era != null) saved.put(country, era.getId());
+        }
+        registry.load();
+        saved.forEach((country, id) -> {
+            var era = registry.byId(id);
+            if (era != null) country.setEraIndex(era.getIndex());
+        });
+        services.countries.save();
         services.paths.registry().load(services.eras.registry());
         services.messages.load(services.config.language(), services.config.prefix());
         services.eraMessages.load(services.config.language(), services.config.eraPrefix());

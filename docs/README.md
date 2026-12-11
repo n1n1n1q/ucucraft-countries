@@ -1,6 +1,6 @@
 # Countries
 
-A Paper (26.2) plugin for creating and managing countries.
+A Paper (26.4) plugin for creating and managing countries.
 
 ## Commands
 
@@ -161,9 +161,7 @@ Every `CountryView` collection is unmodifiable — the API is read-only.
 ## Building
 
 Requires JDK 25 (the Gradle toolchain auto-provisions it if it isn't already installed).
-`../ucucraft-titles` is a composite build, so that folder must sit next to this one; it
-produces its own `Titles` plugin jar, which `./gradlew build` builds alongside this one and
-`./gradlew runServer` installs into the test server automatically.
+To include the optional location-title adapter, place the Titles checkout in `../ucucraft-titles` before building. Gradle includes it as a composite build when present, and `runServer` installs its jar into the test server.
 
 ```
 ./gradlew build
@@ -191,4 +189,14 @@ Or clone the project to an ASCII-only path.
 java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runServer
 ```
 
-`run-paper` downloads and launches Paper 26.2 with the plugin installed.
+`run-paper` downloads and launches Paper 26.4 with the plugin installed.
+
+## Charter Hall dialogs (Paper 26.4)
+
+Place `build/distributions/countries-dialogs.zip` in the primary world's `datapacks/` directory and start the server with the updated Countries plugin. Run `/country` to enter the Charter Hall and `/country help` for the text reference. The pack supplies the register, land office, embassy, era/path office and treasury. Vault ledger pages use live server data and recheck the selected stack and withdrawal permission on click. The existing vault save format is supported.
+
+Current era payments and the regional enchanting-table recipe are in the [progression guide](../../ucucraft-map/PROGRESSION.md).
+
+## BlockShips fleet access
+
+Use the UCUCraft BlockShips build with DefCoreLib. The mapping under `blockships.eras` in Countries config applies to player recipes, claimed crafters, launch, assembly and piloting. Wilderness crafters and players without a country use the first era. Unknown configured era IDs lock their entries. Passengers can ride at any era. [Fleet tiers](https://github.com/n1n1n1q/ucucraft-map/blob/main/PROGRESSION.md#ships-on-the-current-ladder)

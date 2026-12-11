@@ -1,5 +1,6 @@
 package com.ucucraft.countries.command.sub;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.bukkit.entity.Player;
@@ -54,6 +55,12 @@ public final class EraSub implements SubCommand {
         }
         Era era = services.eras.eraOf(country);
         services.eraMessages.sendRaw(player, "era-current", "era", era.getDisplay());
+        var caps = new ArrayList<String>();
+        for (String family : List.of("copper", "iron", "gold", "diamond")) {
+            int limit = era.vaultCap(family);
+            if (limit >= 0) caps.add(family + " " + limit);
+        }
+        if (!caps.isEmpty()) services.eraMessages.sendRaw(player, "era-stock-limits", "caps", String.join(", ", caps));
         next(player);
     }
 

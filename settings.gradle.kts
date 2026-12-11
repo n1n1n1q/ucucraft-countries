@@ -4,4 +4,4 @@ plugins {
 
 rootProject.name = "countries"
 
-includeBuild("../ucucraft-titles")
+if (file("../ucucraft-titles").isDirectory) includeBuild("../ucucraft-titles")

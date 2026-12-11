@@ -26,6 +26,20 @@ public final class CountryVault {
         contents[index] = stack == null || stack.getType().isAir() ? null : stack;
     }
 
+    /** Transfers a copy with its original metadata and debits only what the destination accepted. */
+    public int transferTo(int slot, int limit, org.bukkit.inventory.Inventory destination) {
+        ItemStack stored = contents[slot];
+        if (stored == null || limit <= 0) return 0;
+        int amount = Math.min(limit, stored.getAmount());
+        ItemStack copy = stored.clone();
+        copy.setAmount(amount);
+        int refused = destination.addItem(copy).values().stream().mapToInt(ItemStack::getAmount).sum();
+        int moved = amount - refused;
+        if (moved == stored.getAmount()) contents[slot] = null;
+        else stored.setAmount(stored.getAmount() - moved);
+        return moved;
+    }
+
     public int count(Material material) {
         int total = 0;
         for (ItemStack stack : contents) {

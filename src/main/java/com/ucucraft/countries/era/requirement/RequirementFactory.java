@@ -28,11 +28,14 @@ public final class RequirementFactory {
         String type = section.getString("type", "").toLowerCase();
         switch (type) {
             case "resource":
-                return resource(section);
+            case "resource_choice":
+                return resource(section, type.equals("resource_choice"));
             case "admin":
                 return admin(section);
             case "statistic":
                 return statistic(section);
+            case "active_minutes":
+                return new ActiveMinutesRequirement(Math.max(1, section.getInt("minutes", 1)));
             case "time_in_era":
                 return new TimeInEraRequirement(section.getLong("hours", 1));
             case "members":
@@ -43,7 +46,7 @@ public final class RequirementFactory {
         }
     }
 
-    private Requirement resource(ConfigurationSection section) {
+    private Requirement resource(ConfigurationSection section, boolean choice) {
         ConfigurationSection items = section.getConfigurationSection("items");
         if (items == null) {
             logger.warning("Resource requirement without an 'items' section in eras.yml");
@@ -58,7 +61,7 @@ public final class RequirementFactory {
             }
             map.put(material, items.getInt(key));
         }
-        return map.isEmpty() ? null : new ResourceRequirement(vaults, paths, map);
+        return map.isEmpty() ? null : new ResourceRequirement(vaults, paths, map, choice);
     }
 
     private Requirement admin(ConfigurationSection section) {

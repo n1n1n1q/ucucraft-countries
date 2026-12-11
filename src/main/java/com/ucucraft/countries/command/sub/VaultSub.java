@@ -1,5 +1,6 @@
 package com.ucucraft.countries.command.sub;
 
+import com.ucucraft.countries.vault.Reserve;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,16 +16,14 @@ import com.ucucraft.countries.Services;
 import com.ucucraft.countries.command.SubCommand;
 import com.ucucraft.countries.model.Country;
 import com.ucucraft.countries.vault.CountryVault;
-import com.ucucraft.countries.vault.VaultListener;
+import com.ucucraft.countries.vault.CountryDialogs;
 
 public final class VaultSub implements SubCommand {
 
     private final Services services;
-    private final VaultListener gui;
 
-    public VaultSub(Services services, VaultListener gui) {
+    public VaultSub(Services services) {
         this.services = services;
-        this.gui = gui;
     }
 
     @Override
@@ -41,7 +40,9 @@ public final class VaultSub implements SubCommand {
         }
         String action = args.length > 0 ? args[0].toLowerCase() : "";
         switch (action) {
-            case "" -> gui.open(player, country, 0);
+            case "" -> {
+                if (!CountryDialogs.show(player, "vault")) CountryDialogs.ledger(services, player, country, 1);
+            }
             case "deposit" -> deposit(player, country, args);
             case "withdraw" -> withdraw(player, country, args);
             case "list" -> list(player, country, args);
@@ -64,7 +65,7 @@ public final class VaultSub implements SubCommand {
             services.eraMessages.send(player, "vault-bad-page", "page", String.valueOf(page));
             return;
         }
-        gui.open(player, country, page - 1);
+        CountryDialogs.ledger(services, player, country, page);
     }
 
     private void deposit(Player player, Country country, String[] args) {
@@ -82,11 +83,16 @@ public final class VaultSub implements SubCommand {
                 return;
             }
         }
+        CountryVault vault = services.vaults.get(country);
+        var reserve = Reserve.of(hand.getType());
+        var era = services.eras.eraOf(country);
+        int requested = amount;
+        if (reserve != null && era != null) amount = reserve.space(vault, era.vaultCap(reserve.family()), amount);
+        int capRefused = requested - amount;
         ItemStack toStore = hand.clone();
         toStore.setAmount(amount);
 
-        CountryVault vault = services.vaults.get(country);
-        int leftover = vault.add(toStore);
+        int leftover = amount == 0 ? 0 : vault.add(toStore);
         int stored = amount - leftover;
         if (stored > 0) {
             hand.setAmount(hand.getAmount() - stored);
@@ -95,6 +101,11 @@ public final class VaultSub implements SubCommand {
             services.eraMessages.send(player, "vault-deposited",
                     "amount", String.valueOf(stored), "item", pretty(toStore.getType()));
             services.eras.checkAuto(country);
+        }
+        if (capRefused > 0) {
+            services.eraMessages.send(player, "vault-stock-limit", "resource", reserve.family(),
+                    "limit", Integer.toString(era.vaultCap(reserve.family())), "accepted", Integer.toString(stored),
+                    "requested", Integer.toString(requested));
         }
         if (leftover > 0) {
             services.eraMessages.send(player, "vault-full", "amount", String.valueOf(leftover));
@@ -130,22 +141,19 @@ public final class VaultSub implements SubCommand {
             services.eraMessages.send(player, "vault-nothing", "item", pretty(material));
             return;
         }
-        int taken = vault.remove(material, available);
-        ItemStack stack = new ItemStack(material, taken);
-        Map<Integer, ItemStack> rejected = player.getInventory().addItem(stack);
-        int returned = 0;
-        for (ItemStack leftover : rejected.values()) {
-            returned += leftover.getAmount();
-            vault.add(leftover);
+        int delivered = 0;
+        for (int i = 0; i < vault.size() && delivered < available; i++) {
+            ItemStack stack = vault.get(i);
+            if (stack != null && stack.getType() == material) {
+                delivered += vault.transferTo(i, available - delivered, player.getInventory());
+            }
         }
         services.vaults.save();
-        if (taken - returned > 0) {
-            services.eraMessages.send(player, "vault-withdrawn",
-                    "amount", String.valueOf(taken - returned), "item", pretty(material));
+        if (delivered > 0) {
+            services.eraMessages.send(player, "vault-withdrawn", "amount", String.valueOf(delivered),
+                    "item", pretty(material));
         }
-        if (returned > 0) {
-            services.eraMessages.send(player, "vault-inventory-full");
-        }
+        if (delivered < available) services.eraMessages.send(player, "vault-inventory-full");
     }
 
     private void list(Player player, Country country, String[] args) {

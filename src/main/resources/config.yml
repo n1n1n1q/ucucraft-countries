@@ -134,3 +134,14 @@ dynmap:
     line-weight: 2
     line-opacity: 0.8
     fill-opacity: 0.35
+
+# BlockShips recipe and operation gates, keyed by the vendor's item or vessel ID.
+# Use IDs from eras.yml. Unlisted IDs are unrestricted. Unknown era IDs lock that entry.
+blockships:
+  eras:
+    smallship: iron-age
+    bigship: gold-age
+    ship_wheel: diamond-age
+    balloon: netherite-age
+    smallairship: netherite-age
+    custom: netherite-age

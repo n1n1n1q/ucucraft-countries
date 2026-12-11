@@ -1,5 +1,9 @@
 package com.ucucraft.countries.era;
 
+import com.ucucraft.countries.era.requirement.ActiveMinutesRequirement;
+import org.bukkit.GameMode;
+import java.util.HashSet;
+import java.util.Collection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -126,7 +130,9 @@ public final class EraManager {
             }
         }
         country.setEraIndex(next.getIndex());
+        country.setActiveEraMinutes(0);
         country.setEraSince(System.currentTimeMillis());
+        registry.saveVaults();
         countries.save();
         if (broadcastEnabled()) {
             lang.broadcast("era-ascended-broadcast",
@@ -138,7 +144,31 @@ public final class EraManager {
         return true;
     }
 
-    /** Re-checks ascension after a deposit or an admin approval. */
+    /** Called once per minute. Multiple active members share one country clock. */
+    public void tickActivity(Collection<? extends Player> players) {
+        var active = new HashSet<Country>();
+        for (Player player : players) {
+            if (player.getGameMode() == GameMode.SPECTATOR || player.getIdleDuration().toSeconds() >= 60) continue;
+            Country country = countries.getByPlayer(player.getUniqueId());
+            if (country != null) active.add(country);
+        }
+        boolean changed = false;
+        for (Country country : active) {
+            Era next = nextEra(country);
+            if (next == null) continue;
+            for (Requirement requirement : next.getRequirements()) {
+                if (requirement instanceof ActiveMinutesRequirement
+                        && !requirement.isMet(country)) {
+                    country.setActiveEraMinutes(country.getActiveEraMinutes() + 1);
+                    changed = true;
+                    checkAuto(country);
+                    break;
+                }
+            }
+        }
+        if (changed) countries.save();
+    }
+
     public void checkAuto(Country country) {
         if (autoAdvance()) {
             tryAdvance(country);

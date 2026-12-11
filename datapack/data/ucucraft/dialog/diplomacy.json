@@ -1,0 +1,144 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "text": "Embassy",
+    "color": "#e9be72"
+  },
+  "pause": false,
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:white_banner"
+      },
+      "width": 36,
+      "height": 36,
+      "show_decoration": false,
+      "description": {
+        "type": "minecraft:plain_message",
+        "contents": {
+          "text": "Enter the other country’s name to address a diplomatic action.",
+          "color": "#c3dbcf"
+        },
+        "width": 235
+      }
+    }
+  ],
+  "columns": 2,
+  "actions": [
+    {
+      "label": {
+        "text": "Our alliances",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "View alliances",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "/country ally list"
+      }
+    },
+    {
+      "label": {
+        "text": "Invite ally",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Offer an alliance",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:dynamic/run_command",
+        "template": "/country ally invite $(nation)"
+      }
+    },
+    {
+      "label": {
+        "text": "Accept alliance",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Accept an existing offer",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:dynamic/run_command",
+        "template": "/country ally accept $(nation)"
+      }
+    },
+    {
+      "label": {
+        "text": "End alliance",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "End this alliance",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:dynamic/run_command",
+        "template": "/country ally disband $(nation)"
+      }
+    },
+    {
+      "label": {
+        "text": "Offer peace",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Offer or accept peace",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:dynamic/run_command",
+        "template": "/country peace $(nation)"
+      }
+    },
+    {
+      "label": {
+        "text": "War declaration",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Review the declaration",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "ucucraft:war"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "type": "minecraft:text",
+      "key": "nation",
+      "label": "Country name",
+      "max_length": 24,
+      "width": 250
+    }
+  ],
+  "exit_action": {
+    "label": {
+      "text": "‹  Charter Hall",
+      "color": "#f2e4c6"
+    },
+    "tooltip": {
+      "text": "Return to the country directory",
+      "color": "#b6d7c9"
+    },
+    "width": 146,
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "ucucraft:charter"
+    }
+  }
+}

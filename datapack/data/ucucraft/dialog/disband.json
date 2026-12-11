@@ -1,0 +1,75 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "text": "Dissolve Charter",
+    "color": "#e9be72"
+  },
+  "pause": false,
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:paper"
+      },
+      "width": 36,
+      "height": 36,
+      "show_decoration": false,
+      "description": {
+        "type": "minecraft:plain_message",
+        "contents": {
+          "text": "Disbanding removes the country, its claims and its vault.",
+          "color": "#c3dbcf"
+        },
+        "width": 235
+      }
+    }
+  ],
+  "columns": 2,
+  "actions": [
+    {
+      "label": {
+        "text": "Cancel",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Return to the charter hall",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "ucucraft:charter"
+      }
+    },
+    {
+      "label": {
+        "text": "Dissolve Charter",
+        "color": "#f2e4c6"
+      },
+      "tooltip": {
+        "text": "Confirm this action",
+        "color": "#b6d7c9"
+      },
+      "width": 146,
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "/country disband"
+      }
+    }
+  ],
+  "exit_action": {
+    "label": {
+      "text": "‹  Charter Hall",
+      "color": "#f2e4c6"
+    },
+    "tooltip": {
+      "text": "Return to the country directory",
+      "color": "#b6d7c9"
+    },
+    "width": 146,
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "ucucraft:charter"
+    }
+  }
+}

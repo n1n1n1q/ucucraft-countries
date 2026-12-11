@@ -1,5 +1,6 @@
 package com.ucucraft.countries.storage;
 
+import com.ucucraft.countries.era.EraRegistry;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -20,7 +21,10 @@ public final class CountryStorage {
     private final Plugin plugin;
     private final File file;
 
-    public CountryStorage(Plugin plugin) {
+    private final EraRegistry eras;
+
+    public CountryStorage(Plugin plugin, EraRegistry eras) {
+        this.eras = eras;
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "countries.yml");
     }
@@ -61,7 +65,13 @@ public final class CountryStorage {
                 country.getWars().add(UUID.fromString(war));
             }
             country.getCompletedCriteria().addAll(section.getStringList("completed-criteria"));
-            country.setEraIndex(section.getInt("era", 0));
+            int oldIndex = section.getInt("era", 0);
+            String eraId = section.getString("era-id");
+            List<String> legacy = eras.config().getStringList("settings.legacy-era-order");
+            if (eraId == null && oldIndex >= 0 && oldIndex < legacy.size()) eraId = legacy.get(oldIndex);
+            var era = eraId == null ? null : eras.byId(eraId);
+            country.setEraIndex(era == null ? oldIndex : era.getIndex());
+            country.setActiveEraMinutes(section.getInt("era-active-minutes", 0));
             country.setEraSince(section.getLong("era-since", System.currentTimeMillis()));
             country.setPathId(section.getString("path"));
             country.setPathSince(section.getLong("path-since", 0));
@@ -89,6 +99,9 @@ public final class CountryStorage {
             yaml.set(path + ".wars", toStrings(country.getWars()));
             yaml.set(path + ".completed-criteria", new ArrayList<>(country.getCompletedCriteria()));
             yaml.set(path + ".era", country.getEraIndex());
+            var era = eras.byIndex(country.getEraIndex());
+            if (era != null) yaml.set(path + ".era-id", era.getId());
+            yaml.set(path + ".era-active-minutes", country.getActiveEraMinutes());
             yaml.set(path + ".era-since", country.getEraSince());
             yaml.set(path + ".path", country.getPathId());
             yaml.set(path + ".path-since", country.getPathSince());

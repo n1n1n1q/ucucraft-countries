@@ -17,7 +17,10 @@ public final class ResourceRequirement implements Requirement {
     private final PathRegistry paths;
     private final Map<Material, Integer> items;
 
-    public ResourceRequirement(VaultManager vaults, PathRegistry paths, Map<Material, Integer> items) {
+    private final boolean choice;
+
+    public ResourceRequirement(VaultManager vaults, PathRegistry paths, Map<Material, Integer> items, boolean choice) {
+        this.choice = choice;
         this.vaults = vaults;
         this.paths = paths;
         this.items = items;
@@ -34,18 +37,18 @@ public final class ResourceRequirement implements Requirement {
 
     @Override
     public String type() {
-        return "resource";
+        return choice ? "resource_choice" : "resource";
     }
 
     @Override
     public boolean isMet(Country country) {
         CountryVault vault = vaults.get(country);
         for (Map.Entry<Material, Integer> entry : items.entrySet()) {
-            if (vault.count(entry.getKey()) < required(country, entry.getValue())) {
-                return false;
-            }
+            boolean funded = vault.count(entry.getKey()) >= required(country, entry.getValue());
+            if (choice && funded) return true;
+            if (!choice && !funded) return false;
         }
-        return true;
+        return !choice;
     }
 
     @Override
@@ -57,12 +60,12 @@ public final class ResourceRequirement implements Requirement {
             int have = Math.min(vault.count(entry.getKey()), needed);
             parts.add(pretty(entry.getKey()) + " " + have + "/" + needed);
         }
-        return String.join(", ", parts);
+        return String.join(choice ? " / " : ", ", parts);
     }
 
     @Override
     public String descriptionKey() {
-        return "era-req-resource";
+        return choice ? "era-req-choice" : "era-req-resource";
     }
 
     @Override
@@ -74,7 +77,10 @@ public final class ResourceRequirement implements Requirement {
     public void consume(Country country) {
         CountryVault vault = vaults.get(country);
         for (Map.Entry<Material, Integer> entry : items.entrySet()) {
-            vault.remove(entry.getKey(), required(country, entry.getValue()));
+            int needed = required(country, entry.getValue());
+            if (choice && vault.count(entry.getKey()) < needed) continue;
+            vault.remove(entry.getKey(), needed);
+            if (choice) break;
         }
     }
 

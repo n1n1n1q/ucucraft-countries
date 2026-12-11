@@ -1,5 +1,12 @@
 package com.ucucraft.countries.era;
 
+import java.util.Set;
+import java.util.HexFormat;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.io.IOException;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.Files;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,6 +48,7 @@ public final class EraRegistry {
         if (!file.exists()) {
             plugin.saveResource("eras.yml", false);
         }
+        upgradeStockPreset(file);
         config = YamlConfiguration.loadConfiguration(file);
 
         RequirementFactory factory = new RequirementFactory(vaults, paths, plugin.getLogger());
@@ -62,7 +70,12 @@ public final class EraRegistry {
             }
             int baseLimit = section.getInt("base-chunk-limit", -1);
             int chunksPerPlayer = section.getInt("additional-chunks-per-player", 0);
-            eras.add(new Era(id, index, section.getString("display", id), requirements, baseLimit, chunksPerPlayer));
+            var caps = new HashMap<String, Integer>();
+            var limits = section.getConfigurationSection("vault-caps");
+            if (limits != null) {
+                for (String key : limits.getKeys(false)) caps.put(key, limits.getInt(key));
+            }
+            eras.add(new Era(id, index, section.getString("display", id), requirements, baseLimit, chunksPerPlayer, caps));
             for (String name : section.getStringList("unlocks")) {
                 Material material = Material.matchMaterial(name);
                 if (material == null) {
@@ -76,6 +89,34 @@ public final class EraRegistry {
         if (eras.isEmpty()) {
             plugin.getLogger().warning("No eras defined in eras.yml; era gating is disabled");
         }
+    }
+
+    private void upgradeStockPreset(File file) {
+        try {
+            var path = file.toPath();
+            var bytes = Files.readAllBytes(path);
+            var hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            // SHA-256 of the distributed six-era progression and original stock configurations.
+            if (!Set.of("0d07b9c99806b0fbbad500f54a8c22ea13c82cd262869210d3bbe0d1b602d5c8",
+                    "700548d515c20a84abc8f45a269ffce9396d2cd5851f1024f0f3efd00dada968").contains(hash)) return;
+            try (var preset = plugin.getResource("eras.yml")) {
+                if (preset == null) return;
+                var temp = Files.createTempFile(path.getParent(), "era-preset-", ".tmp");
+                try {
+                    Files.copy(preset, temp, StandardCopyOption.REPLACE_EXISTING);
+                    Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING);
+                } finally {
+                    Files.deleteIfExists(temp);
+                }
+            }
+        } catch (IOException | NoSuchAlgorithmException ex) {
+            plugin.getLogger().warning("Could not upgrade the stock era preset: " + ex.getMessage());
+        }
+    }
+
+    void saveVaults() {
+        vaults.save();
     }
 
     public List<Era> all() {
