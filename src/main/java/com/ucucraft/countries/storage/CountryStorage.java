@@ -4,6 +4,7 @@ import com.ucucraft.countries.era.EraRegistry;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import java.util.logging.Level;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import com.ucucraft.countries.model.Country;
@@ -58,6 +60,20 @@ public final class CountryStorage {
             for (String trusted : section.getStringList("trusted")) {
                 country.getTrusted().add(UUID.fromString(trusted));
             }
+            ConfigurationSection ranks = section.getConfigurationSection("ranks");
+            if (ranks != null) {
+                for (String member : ranks.getKeys(false)) {
+                    country.getRanks().put(UUID.fromString(member), ranks.getString(member));
+                }
+            }
+            String flag = section.getString("flag");
+            if (flag != null) {
+                try {
+                    country.setFlag(ItemStack.deserializeBytes(Base64.getDecoder().decode(flag)));
+                } catch (RuntimeException e) {
+                    plugin.getLogger().warning("Dropping the unreadable flag of " + name);
+                }
+            }
             for (String ally : section.getStringList("allies")) {
                 country.getAllies().add(UUID.fromString(ally));
             }
@@ -95,6 +111,13 @@ public final class CountryStorage {
             yaml.set(path + ".leader", country.getLeader().toString());
             yaml.set(path + ".members", toStrings(country.getMembers()));
             yaml.set(path + ".trusted", toStrings(country.getTrusted()));
+            for (Map.Entry<UUID, String> rank : country.getRanks().entrySet()) {
+                yaml.set(path + ".ranks." + rank.getKey(), rank.getValue());
+            }
+            ItemStack flag = country.getFlag();
+            if (flag != null) {
+                yaml.set(path + ".flag", Base64.getEncoder().encodeToString(flag.serializeAsBytes()));
+            }
             yaml.set(path + ".allies", toStrings(country.getAllies()));
             yaml.set(path + ".wars", toStrings(country.getWars()));
             yaml.set(path + ".completed-criteria", new ArrayList<>(country.getCompletedCriteria()));

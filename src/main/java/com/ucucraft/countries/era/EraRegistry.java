@@ -75,7 +75,11 @@ public final class EraRegistry {
             if (limits != null) {
                 for (String key : limits.getKeys(false)) caps.put(key, limits.getInt(key));
             }
-            eras.add(new Era(id, index, section.getString("display", id), requirements, baseLimit, chunksPerPlayer, caps));
+            Material icon = Material.matchMaterial(section.getString("icon", ""));
+            if (icon == null || !icon.isItem()) icon = defaultIcon(id, section.getStringList("unlocks"));
+            String sprite = section.getString("sprite", "block/" + icon.getKey().getKey());
+            eras.add(new Era(id, index, section.getString("display", id), requirements, baseLimit, chunksPerPlayer, caps,
+                    icon, sprite));
             for (String name : section.getStringList("unlocks")) {
                 Material material = Material.matchMaterial(name);
                 if (material == null) {
@@ -91,6 +95,20 @@ public final class EraRegistry {
         }
     }
 
+    /** Guesses an icon for eras.yml files written before eras had one. */
+    private static Material defaultIcon(String id, List<String> unlocks) {
+        String lower = id.toLowerCase();
+        for (String word : List.of("netherite", "diamond", "gold", "iron", "copper", "emerald", "redstone")) {
+            if (lower.contains(word)) return Material.valueOf(word.toUpperCase() + "_BLOCK");
+        }
+        if (lower.contains("stone")) return Material.COBBLESTONE;
+        for (String name : unlocks) {
+            Material material = Material.matchMaterial(name);
+            if (material != null && material.isBlock() && material.isOccluding()) return material;
+        }
+        return Material.BOOKSHELF;
+    }
+
     private void upgradeStockPreset(File file) {
         try {
             var path = file.toPath();
@@ -98,7 +116,8 @@ public final class EraRegistry {
             var hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
             // SHA-256 of the distributed six-era progression and original stock configurations.
             if (!Set.of("0d07b9c99806b0fbbad500f54a8c22ea13c82cd262869210d3bbe0d1b602d5c8",
-                    "700548d515c20a84abc8f45a269ffce9396d2cd5851f1024f0f3efd00dada968").contains(hash)) return;
+                    "700548d515c20a84abc8f45a269ffce9396d2cd5851f1024f0f3efd00dada968",
+                    "23e41002a9399baa700ca85778ef140672d1b619228f874119891b46e3121a13").contains(hash)) return;
             try (var preset = plugin.getResource("eras.yml")) {
                 if (preset == null) return;
                 var temp = Files.createTempFile(path.getParent(), "era-preset-", ".tmp");
@@ -150,6 +169,16 @@ public final class EraRegistry {
     /** Minimum era index needed to craft/place/use the material; 0 when never gated. */
     public int requiredIndex(Material material) {
         return gated.getOrDefault(material, 0);
+    }
+
+    /** Materials the era at this index unlocks, by name. */
+    public List<Material> unlocks(int index) {
+        List<Material> result = new ArrayList<>();
+        for (Map.Entry<Material, Integer> entry : gated.entrySet()) {
+            if (entry.getValue() == index) result.add(entry.getKey());
+        }
+        result.sort(java.util.Comparator.comparing(Material::name));
+        return result;
     }
 
     public FileConfiguration config() {

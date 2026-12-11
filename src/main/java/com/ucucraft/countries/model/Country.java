@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
+import org.bukkit.inventory.ItemStack;
 
 public final class Country {
 
@@ -21,6 +22,8 @@ public final class Country {
     private final Set<UUID> wars = new LinkedHashSet<>();
     private final Set<String> completedCriteria = new LinkedHashSet<>();
     private final Map<String, Long> abilityCooldowns = new LinkedHashMap<>();
+    private final Map<UUID, String> ranks = new LinkedHashMap<>();
+    private ItemStack flag;
     private int eraIndex;
     private int activeEraMinutes;
 
@@ -85,14 +88,25 @@ public final class Country {
     public void removeMember(UUID uuid) {
         members.remove(uuid);
         trusted.remove(uuid);
+        ranks.remove(uuid);
+    }
+
+    /** Member to rank id; members without an entry hold the lowest rank. */
+    public Map<UUID, String> getRanks() {
+        return ranks;
+    }
+
+    /** Banner shown as the country's flag, or null for none. */
+    public ItemStack getFlag() {
+        return flag == null ? null : flag.clone();
+    }
+
+    public void setFlag(ItemStack flag) {
+        this.flag = flag == null ? null : flag.asOne();
     }
 
     public Set<UUID> getTrusted() {
         return trusted;
-    }
-
-    public boolean canWithdraw(UUID uuid) {
-        return isLeader(uuid) || trusted.contains(uuid);
     }
 
     public Set<UUID> getAllies() {

@@ -81,6 +81,20 @@ public final class DiplomacyManager {
         return offer;
     }
 
+    /** Live offers addressed to the country. */
+    public java.util.List<Offer> pending(UUID target) {
+        java.util.List<Offer> result = new java.util.ArrayList<>();
+        Map<String, Offer> byTarget = offers.get(target);
+        if (byTarget != null) {
+            for (Offer offer : byTarget.values()) {
+                if (!offer.isExpired()) {
+                    result.add(offer);
+                }
+            }
+        }
+        return result;
+    }
+
     /** Drops every offer to or from the given country, e.g. when it disbands. */
     public void removeAllInvolving(UUID countryId) {
         offers.remove(countryId);

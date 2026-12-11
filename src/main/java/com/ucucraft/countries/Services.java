@@ -9,7 +9,9 @@ import com.ucucraft.countries.era.EraManager;
 import com.ucucraft.countries.manager.CountryManager;
 import com.ucucraft.countries.manager.DiplomacyManager;
 import com.ucucraft.countries.manager.InviteManager;
+import com.ucucraft.countries.menu.Menus;
 import com.ucucraft.countries.path.PathManager;
+import com.ucucraft.countries.rank.RankRegistry;
 import com.ucucraft.countries.vault.VaultManager;
 
 public final class Services {
@@ -26,11 +28,14 @@ public final class Services {
     public final PathManager paths;
     public final VaultManager vaults;
     public final ClaimManager claims;
+    public final RankRegistry ranks;
+    /** Set once the commands exist, since menu actions run through them. */
+    public Menus menus;
 
     public Services(Plugin plugin, PluginConfig config, Messages messages, Messages eraMessages,
                     Messages pathMessages, CountryManager countries, InviteManager invites,
                     DiplomacyManager diplomacy, EraManager eras, PathManager paths,
-                    VaultManager vaults, ClaimManager claims) {
+                    VaultManager vaults, ClaimManager claims, RankRegistry ranks) {
         this.plugin = plugin;
         this.config = config;
         this.messages = messages;
@@ -43,5 +48,6 @@ public final class Services {
         this.paths = paths;
         this.vaults = vaults;
         this.claims = claims;
+        this.ranks = ranks;
     }
 }

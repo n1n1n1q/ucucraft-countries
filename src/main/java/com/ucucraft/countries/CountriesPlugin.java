@@ -26,11 +26,13 @@ import com.ucucraft.countries.era.EraRegistry;
 import com.ucucraft.countries.manager.CountryManager;
 import com.ucucraft.countries.manager.DiplomacyManager;
 import com.ucucraft.countries.manager.InviteManager;
+import com.ucucraft.countries.menu.Menus;
 import com.ucucraft.countries.path.PathBuffTask;
 import com.ucucraft.countries.path.PathCombatListener;
 import com.ucucraft.countries.path.PathDropListener;
 import com.ucucraft.countries.path.PathManager;
 import com.ucucraft.countries.path.PathRegistry;
+import com.ucucraft.countries.rank.RankRegistry;
 import com.ucucraft.countries.storage.CountryStorage;
 import com.ucucraft.countries.title.TitleIntegration;
 import com.ucucraft.countries.vault.VaultManager;
@@ -80,12 +82,15 @@ public final class CountriesPlugin extends JavaPlugin {
         claims = new ClaimManager(config, new ClaimStorage(this), registry, pathRegistry);
         claims.load();
 
+        RankRegistry ranks = new RankRegistry();
+        ranks.load(getConfig(), getLogger());
+
         EraManager eras = new EraManager(registry, countries, eraMessages);
         PathManager paths = new PathManager(pathRegistry, countries, claims, pathMessages);
         eras.setPaths(paths);
 
         Services services = new Services(this, config, messages, eraMessages, pathMessages,
-                countries, invites, diplomacy, eras, paths, vaults, claims);
+                countries, invites, diplomacy, eras, paths, vaults, claims, ranks);
 
         getServer().getServicesManager().register(CountriesAPI.class,
                 new CountriesAPIImpl(services), this, ServicePriority.Normal);
@@ -115,7 +120,9 @@ public final class CountriesPlugin extends JavaPlugin {
             if (detachTitles == null) getLogger().info("Location titles unavailable in this build.");
         }
 
-        bind("country", new CountryCommand(services));
+        CountryCommand countryCommand = new CountryCommand(services);
+        services.menus = new Menus(services, countryCommand);
+        bind("country", countryCommand);
         bind("accept", new AcceptCommand(services));
         bind("path", new PathCommand(services));
         bind("countryadmin", new AdminCommand(services));

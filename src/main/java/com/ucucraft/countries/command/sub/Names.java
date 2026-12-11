@@ -1,10 +1,14 @@
 package com.ucucraft.countries.command.sub;
 
+import java.util.UUID;
+
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import com.ucucraft.countries.Services;
 import com.ucucraft.countries.command.NameArgs;
 import com.ucucraft.countries.manager.CountryManager.NameStatus;
+import com.ucucraft.countries.model.Country;
 
 final class Names {
 
@@ -14,6 +18,16 @@ final class Names {
     /** Joins args[from..) into a single whitespace-normalized name. */
     static String join(String[] args, int from) {
         return NameArgs.join(args, from);
+    }
+
+    /** Member of the country with that name, ignoring case; null when there is none. */
+    static UUID member(Country country, String name) {
+        for (UUID uuid : country.getMembers()) {
+            if (name.equalsIgnoreCase(Bukkit.getOfflinePlayer(uuid).getName())) {
+                return uuid;
+            }
+        }
+        return null;
     }
 
     /** Sends the matching error message and returns false when the name is not usable. */

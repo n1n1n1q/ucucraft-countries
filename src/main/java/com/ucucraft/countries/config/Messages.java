@@ -79,15 +79,30 @@ public final class Messages {
     }
 
     public void send(CommandSender sender, String key, String... placeholders) {
-        sender.sendMessage(mini.deserialize(prefix + apply(raw(key), placeholders)));
+        if (!Feedback.offer(sender, component(key, placeholders))) {
+            sender.sendMessage(mini.deserialize(prefix + apply(raw(key), placeholders)));
+        }
     }
 
     public void sendRaw(CommandSender sender, String key, String... placeholders) {
-        sender.sendMessage(component(key, placeholders));
+        Component message = component(key, placeholders);
+        if (!Feedback.offer(sender, message)) {
+            sender.sendMessage(message);
+        }
     }
 
     public void broadcast(String key, String... placeholders) {
+        Feedback.echo(component(key, placeholders));
         org.bukkit.Bukkit.broadcast(mini.deserialize(prefix + apply(raw(key), placeholders)));
+    }
+
+    /** Parses ad-hoc MiniMessage, such as era and path display names. */
+    public Component parse(String miniMessage) {
+        return mini.deserialize(miniMessage);
+    }
+
+    public boolean has(String key) {
+        return lang.getString(key) != null || (defaults != null && defaults.getString(key) != null);
     }
 
     public String text(String key, String... placeholders) {

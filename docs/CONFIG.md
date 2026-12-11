@@ -49,7 +49,6 @@ country:
   name-min-length: 3
   name-max-length: 24
   name-pattern: "^[A-Za-z0-9_ ]+$"
-  invite-leader-only: true
 ```
 
 | Key | Default | Meaning |
@@ -57,10 +56,43 @@ country:
 | `country.name-min-length` | `3` | Rejected below this with `name-too-short`. |
 | `country.name-max-length` | `24` | Rejected above this with `name-too-long`. |
 | `country.name-pattern` | `^[A-Za-z0-9_ ]+$` | Java regex the whole name must match. The space is what allows multi-word names; drop it to force single words. |
-| `country.invite-leader-only` | `true` | `false` lets any member invite. |
 
 Names are unique case-insensitively. Multi-word names work in every command and tab-complete
 word by word; quotes (`/country info "Mali Nalisniki"`) are accepted but not required.
+
+## Ranks
+
+```yaml
+ranks:
+  - id: king
+    display: "<gold>King</gold>"
+  - id: noble
+    display: "<light_purple>Noble</light_purple>"
+    permissions: [invite, kick, promote, claim, withdraw]
+  - id: citizen
+    display: "<aqua>Citizen</aqua>"
+    permissions: [invite]
+  - id: rookie
+    display: "<gray>Rookie</gray>"
+    permissions: []
+```
+
+The list runs from the top of the hierarchy down. The first rank is the leader's alone and has
+every permission whatever it lists; new members join at the last rank. At least two ranks are
+needed, otherwise a plain leader/member pair is used.
+
+| Permission | Allows |
+| --- | --- |
+| `invite` | `/country invite`. |
+| `kick` | `/country kick` on citizens ranked below. |
+| `promote` | `/country promote` / `demote` on citizens ranked below, up to one rank under your own. |
+| `claim` | `/country claim` / `unclaim` and the land office map. |
+| `withdraw` | Taking items out of the vault. Per-member access from `/country vault trust` still applies on top. |
+
+Diplomacy, era advancement, renaming, the flag and disbanding stay with the leader. A member
+whose stored rank was removed from the list falls back to the last rank. Members of countries
+created before ranks existed start at the last rank; promote them to restore any rights they had
+through the old `country.invite-leader-only` or `claim.leader-only` switches, which are no longer read.
 
 ## Invites
 
@@ -146,7 +178,7 @@ discount those requirements.
 claim:
   base-limit: 16
   per-member-bonus: 4
-  leader-only: true
+  remote-radius: 7
   require-adjacent: true
   disabled-worlds: []
 ```
@@ -155,7 +187,7 @@ claim:
 | --- | --- | --- |
 | `claim.base-limit` | `16` | Fallback chunk allowance. `0` or less = unlimited. |
 | `claim.per-member-bonus` | `4` | Fallback extra chunks per member. |
-| `claim.leader-only` | `true` | `false` lets trusted members claim and unclaim too. |
+| `claim.remote-radius` | `7` | How many chunks from where you stand the land office map (and `/country claim <x> <z>`) may reach. |
 | `claim.require-adjacent` | `true` | Every claim after the first must touch land you already own. |
 | `claim.disabled-worlds` | `[]` | World names where claiming is refused. |
 
@@ -297,11 +329,33 @@ dynmap:
 | `dynmap.style.line-opacity` | `0.8` | Border opacity. |
 | `dynmap.style.fill-opacity` | `0.35` | Fill opacity. |
 
+## Menus
+
+```yaml
+menu:
+  map:
+    default-size: 9
+    min-size: 5
+    max-size: 15
+  sprites:
+    map-own: "block/lime_concrete"
+    # ...
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `menu.map.default-size` | `9` | Land office map width in chunks when first opened. Even numbers round up; sizes are clamped to 3–21. |
+| `menu.map.min-size` / `max-size` | `5` / `15` | Range the `−` / `+` buttons move through. Keep `max-size` at most `2 × claim.remote-radius + 1` so every cell can be clicked. |
+| `menu.sprites.<name>` | see `config.yml` | Block-atlas textures drawn inline in menu text. `map-*` colour the land office map and its legend; the rest are button icons. Unknown names in a resource pack show a missing-texture square, so change them here. |
+
+Menu wording lives in `lang/<language>.yml` under `menu-*`. Strings accept MiniMessage, including
+`<sprite:block/stone>` and `<head:Name>` for inline textures.
+
 ## Storage files
 
 | File | Contents |
 | --- | --- |
-| `countries.yml` | One block per country: id, name, leader, members, trusted, allies, wars, completed criteria, `era`, `era-since`, `path`, `path-since`, `ability-cooldowns`. |
+| `countries.yml` | One block per country: id, name, leader, members, trusted, `ranks` (member → rank id, lowest rank omitted), `flag` (Base64 item), allies, wars, completed criteria, `era`, `era-since`, `path`, `path-since`, `ability-cooldowns`. |
 | `claims.yml` | Claimed chunks per country id. |
 | `vaults.yml` | Vault contents per country id. |
 

@@ -96,6 +96,19 @@ public final class InviteManager {
         return names;
     }
 
+    public List<Invite> pending(UUID invitee) {
+        List<Invite> result = new ArrayList<>();
+        Map<String, Invite> byInviter = invites.get(invitee);
+        if (byInviter != null) {
+            for (Invite invite : byInviter.values()) {
+                if (!invite.isExpired()) {
+                    result.add(invite);
+                }
+            }
+        }
+        return result;
+    }
+
     public void sweep() {
         Iterator<Map<String, Invite>> outer = invites.values().iterator();
         while (outer.hasNext()) {

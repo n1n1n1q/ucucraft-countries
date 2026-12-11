@@ -7,21 +7,28 @@ A Paper (26.4) plugin for creating and managing countries.
 | Command | Description |
 | --- | --- |
 | `/country create <name>` | Found a new country (you become the leader). |
-| `/country invite <player>` | Invite an online, country-less player (valid 60s). |
+| `/country` | Open the Charter Hall menu. |
+| `/country invite <player>` | Invite an online, country-less player (valid 60s). Needs the `invite` rank permission. |
 | `/accept <player>` | Accept a pending invite from that inviter. |
 | `/country leave` | Leave your country (leaders must disband instead). |
 | `/country disband` | Disband your country (leader only). |
 | `/country rename <name>` | Rename your country (leader only). |
 | `/country info [name]` | Show name, leader, members and land. |
-| `/country list [page]` | Browse all countries, 10 per page. |
+| `/country list [page]` | Browse all countries in chat, 10 per page. |
+| `/country registry` | Open the country registry: every flag on a grid, with search. |
+| `/country promote <player>` | Raise a lower-ranked citizen one rank. |
+| `/country demote <player>` | Lower a lower-ranked citizen one rank. |
+| `/country kick <player>` | Exile a lower-ranked citizen. |
+| `/country flag` | Make the banner in your main hand the country flag (leader only). |
 | `/country era` | Show era progress and requirements. |
 | `/path` | Show your path, its tiers and abilities. |
 | `/path list` | List every path with a short pitch. |
 | `/path info <path>` | Show all tiers and buffs of a path. |
 | `/path choose <path>` | Pick the country's path (leader only, final by default). |
 | `/path use <ability>` | Fire an unlocked path ability. |
-| `/country claim` | Claim the chunk you are standing in. |
-| `/country unclaim` | Release the chunk you are standing in. |
+| `/country claim [x z]` | Claim the chunk you are standing in, or the given chunk within `claim.remote-radius`. |
+| `/country unclaim [x z]` | Release the chunk you are standing in, or the given chunk. |
+| `/country map` | Open the land office map. |
 
 `/c` is an alias for `/country`, `/cpath` for `/path`, and every `/path ...` form also
 works as `/country path ...`. Country names may contain spaces and tab-complete word by word.
@@ -30,9 +37,9 @@ Admin: `/countryadmin <complete|revoke|setera|setpath|reload> ...`.
 
 ## Configuration
 
-- `config.yml` — language, message prefixes, invite and diplomacy timings, name rules,
+- `config.yml` — language, message prefixes, invite and diplomacy timings, name rules, ranks,
   announcements, page size, vault size, claim limits and protection, titles, placeholders,
-  dynmap (full reference: [CONFIG.md](CONFIG.md)).
+  dynmap, menu map sizes and textures (full reference: [CONFIG.md](CONFIG.md)).
 - `eras.yml` — the era ladder, its requirements and material gating.
 - `paths.yml` — the paths, the eras that unlock their tiers and every buff number
   (full reference: [PATHS.md](PATHS.md)).
@@ -191,9 +198,33 @@ java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain 
 
 `run-paper` downloads and launches Paper 26.4 with the plugin installed.
 
-## Charter Hall dialogs (Paper 26.4)
+## Charter Hall menus
 
-Place `build/distributions/countries-dialogs.zip` in the primary world's `datapacks/` directory and start the server with the updated Countries plugin. Run `/country` to enter the Charter Hall and `/country help` for the text reference. The pack supplies the register, land office, embassy, era/path office and treasury. Vault ledger pages use live server data and recheck the selected stack and withdrawal permission on click. The existing vault save format is supported.
+`/country` opens the Charter Hall. Every screen is built by the plugin from live data, and
+buttons run the same checks as the chat commands; their replies appear at the top of the next
+screen instead of in chat, so nothing sends you to the command line. Textures are vanilla
+block sprites and player faces drawn inside the text, so no resource pack is needed.
+
+- **Country registry** — a chest grid of every country's flag, with ruler, era, path,
+  citizens, land and your relation in the tooltip. One search box at the top finds countries
+  by name and players by name (showing their country, or offering an invite if they have none).
+  Sort by citizens, era, land or name. Clicking a flag opens the country's record, where rulers
+  propose or end alliances, declare war and offer peace.
+- **My country** — the flag, the hierarchy drawn as a tree from the ruler down, and the era
+  ladder with progress to the next era. Citizens, invitations, the flag (from the banner in the
+  leader's hand), renaming, leaving and disbanding all happen here; each citizen's card has
+  promote, demote, vault access and exile buttons for those allowed to use them.
+- **Land office** — a map of the chunks around you, north up, coloured by owner. Click wild
+  land to claim it and your own land to release it; `−` / `+` resize the map. The header shows
+  how much of the chunk allowance is used.
+- **Treasury** — deposit the held stack, withdraw by item and amount, browse every stored stack,
+  and (leader) choose who may withdraw.
+- **Embassy** — offers waiting for an answer, allies and enemies.
+- **Era & path** — every era's icon in order, the current and next era, each requirement with a
+  progress bar, what the next era unlocks, and the path list with tier details and abilities.
+
+The optional datapack (`build/distributions/countries-dialogs.zip`) now only carries the
+regional enchanting-table recipe; the menus no longer need it.
 
 Current era payments and the regional enchanting-table recipe are in the [progression guide](../../ucucraft-map/PROGRESSION.md).
 

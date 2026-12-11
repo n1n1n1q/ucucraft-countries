@@ -29,7 +29,11 @@ import com.ucucraft.countries.command.sub.RenameSub;
 import com.ucucraft.countries.command.sub.UnclaimSub;
 import com.ucucraft.countries.command.sub.VaultSub;
 import com.ucucraft.countries.command.sub.WarSub;
-import com.ucucraft.countries.vault.CountryDialogs;
+import com.ucucraft.countries.command.sub.FlagSub;
+import com.ucucraft.countries.command.sub.KickSub;
+import com.ucucraft.countries.command.sub.MenuSub;
+import com.ucucraft.countries.command.sub.RankSub;
+import com.ucucraft.countries.menu.Menus;
 
 public final class CountryCommand implements TabExecutor {
 
@@ -54,6 +58,12 @@ public final class CountryCommand implements TabExecutor {
         register(new AllianceSub(services));
         register(new WarSub(services));
         register(new PeaceSub(services));
+        register(new RankSub(services, true));
+        register(new RankSub(services, false));
+        register(new KickSub(services));
+        register(new FlagSub(services));
+        register(new MenuSub(services, "registry", Menus::registry));
+        register(new MenuSub(services, "map", Menus::land));
     }
 
     private void register(SubCommand sub) {
@@ -68,20 +78,25 @@ public final class CountryCommand implements TabExecutor {
             return true;
         }
         if (args.length == 0) {
-            if (!CountryDialogs.show(player, "charter")) sendHelp(player);
+            services.menus.hub(player);
             return true;
         }
         if ("help".equalsIgnoreCase(args[0])) {
             sendHelp(player);
             return true;
         }
-        SubCommand sub = subs.get(args[0].toLowerCase());
+        dispatch(player, args);
+        return true;
+    }
+
+    /** Runs a subcommand as if typed; menus use this so they share every check with chat. */
+    public void dispatch(Player player, String... args) {
+        SubCommand sub = args.length == 0 ? null : subs.get(args[0].toLowerCase());
         if (sub == null) {
             services.messages.send(player, "unknown-subcommand");
-            return true;
+            return;
         }
         sub.execute(player, Arrays.copyOfRange(args, 1, args.length));
-        return true;
     }
 
     @Override
@@ -110,8 +125,8 @@ public final class CountryCommand implements TabExecutor {
     private void sendHelp(Player player) {
         services.messages.sendRaw(player, "help-header");
         for (String key : new String[]{"create", "invite", "accept", "leave",
-                "disband", "rename", "info", "list", "era", "path", "claim", "unclaim",
-                "vault", "ally", "war", "peace"}) {
+                "disband", "rename", "info", "list", "registry", "promote", "demote", "kick", "flag",
+                "era", "path", "claim", "unclaim", "map", "vault", "ally", "war", "peace"}) {
             services.messages.sendRaw(player, "help-" + key);
         }
     }

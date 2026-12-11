@@ -167,6 +167,7 @@ public final class AdminCommand implements TabExecutor {
             return;
         }
         services.plugin.reloadConfig();
+        services.ranks.load(services.plugin.getConfig(), services.plugin.getLogger());
         var registry = services.eras.registry();
         var saved = new HashMap<Country, String>();
         for (Country country : services.countries.allSorted()) {

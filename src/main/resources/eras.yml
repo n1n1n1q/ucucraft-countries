@@ -5,6 +5,10 @@
 # country reaches the era that lists it. Materials listed nowhere are ALWAYS allowed, so
 # only list what you actually want to gate.
 #
+# Menu look:
+#   icon     Item shown for the era in the menus
+#   sprite   Optional block texture drawn inline in menu text (defaults to block/<icon>)
+#
 # Chunk limits:
 #   base-chunk-limit            Base chunks allowed in this era (ignored if -1; uses config.yml fallback)
 #   additional-chunks-per-player Extra chunks per country member (multiplied by member count)
@@ -42,6 +46,7 @@ settings:
 eras:
   - id: stone-age
     display: "<gray>Stone Age</gray>"
+    icon: COBBLESTONE
     unlocks: []
     requirements: []
     vault-caps: { copper: 32, iron: 8, gold: 4, diamond: 2 }
@@ -50,6 +55,8 @@ eras:
 
   - id: settlement
     display: "<green>Settlement</green>"
+    icon: HAY_BLOCK
+    sprite: "block/hay_block_side"
     unlocks: [BARREL, SMOKER, CAMPFIRE]
     requirements:
       - type: active_minutes
@@ -64,6 +71,7 @@ eras:
 
   - id: copper-age
     display: "<gold>Copper Age</gold>"
+    icon: COPPER_BLOCK
     unlocks:
       - COPPER_INGOT
       - COPPER_BLOCK
@@ -94,6 +102,7 @@ eras:
 
   - id: foundry-age
     display: "<red>Foundry Age</red>"
+    icon: BRICKS
     unlocks: [BLAST_FURNACE, STONECUTTER, SMITHING_TABLE]
     requirements:
       - type: active_minutes
@@ -108,6 +117,7 @@ eras:
 
   - id: iron-age
     display: "<white>Iron Age</white>"
+    icon: IRON_BLOCK
     unlocks:
       - IRON_INGOT
       - IRON_BLOCK
@@ -138,6 +148,7 @@ eras:
 
   - id: gold-age
     display: "<yellow>Golden Age</yellow>"
+    icon: GOLD_BLOCK
     unlocks:
       - GOLD_INGOT
       - GOLD_BLOCK
@@ -156,6 +167,7 @@ eras:
 
   - id: diamond-age
     display: "<aqua>Diamond Age</aqua>"
+    icon: DIAMOND_BLOCK
     unlocks:
       - DIAMOND
       - DIAMOND_BLOCK
@@ -179,6 +191,7 @@ eras:
 
   - id: netherite-age
     display: "<dark_red>Netherite Age</dark_red>"
+    icon: NETHERITE_BLOCK
     unlocks:
       - NETHERITE_INGOT
       - NETHERITE_BLOCK

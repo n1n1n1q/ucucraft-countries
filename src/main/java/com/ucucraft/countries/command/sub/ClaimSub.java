@@ -27,7 +27,10 @@ public final class ClaimSub implements SubCommand {
         if (country == null) {
             return;
         }
-        ChunkPos pos = ChunkPos.of(player.getLocation());
+        ChunkPos pos = Claims.target(services, player, args);
+        if (pos == null) {
+            return;
+        }
         Result result = services.claims.claim(country, pos);
         switch (result) {
             case OK -> services.messages.send(player, "claim-success",

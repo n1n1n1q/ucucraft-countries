@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 import com.ucucraft.countries.Services;
 import com.ucucraft.countries.command.SubCommand;
 import com.ucucraft.countries.model.Country;
+import com.ucucraft.countries.rank.RankPermission;
 
 public final class InviteSub implements SubCommand {
 
@@ -34,8 +35,8 @@ public final class InviteSub implements SubCommand {
             services.messages.send(player, "not-in-country");
             return;
         }
-        if (services.config.inviteLeaderOnly() && !country.isLeader(player.getUniqueId())) {
-            services.messages.send(player, "not-leader");
+        if (!services.ranks.can(country, player.getUniqueId(), RankPermission.INVITE)) {
+            services.messages.send(player, "rank-no-permission");
             return;
         }
         Player target = Bukkit.getPlayerExact(args[0]);

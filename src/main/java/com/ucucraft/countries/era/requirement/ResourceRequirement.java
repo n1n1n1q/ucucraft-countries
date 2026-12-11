@@ -63,6 +63,21 @@ public final class ResourceRequirement implements Requirement {
         return String.join(choice ? " / " : ", ", parts);
     }
 
+    /** All items count for a full requirement; a choice is as far along as its best option. */
+    @Override
+    public double fraction(Country country) {
+        CountryVault vault = vaults.get(country);
+        double best = 0;
+        double sum = 0;
+        for (Map.Entry<Material, Integer> entry : items.entrySet()) {
+            int needed = required(country, entry.getValue());
+            double share = Math.min(1, vault.count(entry.getKey()) / (double) needed);
+            best = Math.max(best, share);
+            sum += share;
+        }
+        return items.isEmpty() ? 1 : choice ? best : sum / items.size();
+    }
+
     @Override
     public String descriptionKey() {
         return choice ? "era-req-choice" : "era-req-resource";

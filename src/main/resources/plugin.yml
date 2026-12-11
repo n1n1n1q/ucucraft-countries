@@ -9,7 +9,7 @@ commands:
   country:
     description: Manage countries.
     aliases: [c]
-    usage: /country <create|invite|accept|leave|disband|rename|info|list|era|path|claim|unclaim|vault|ally|war|peace>
+    usage: /country [create|invite|accept|leave|disband|rename|info|list|registry|promote|demote|kick|flag|era|path|claim|unclaim|map|vault|ally|war|peace]
   accept:
     description: Accept a pending country invite.
     usage: /accept <player>

@@ -8,15 +8,14 @@ import java.util.UUID;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import com.ucucraft.countries.Services;
 import com.ucucraft.countries.command.SubCommand;
 import com.ucucraft.countries.model.Country;
+import com.ucucraft.countries.rank.RankPermission;
 import com.ucucraft.countries.vault.CountryVault;
-import com.ucucraft.countries.vault.CountryDialogs;
 
 public final class VaultSub implements SubCommand {
 
@@ -40,9 +39,7 @@ public final class VaultSub implements SubCommand {
         }
         String action = args.length > 0 ? args[0].toLowerCase() : "";
         switch (action) {
-            case "" -> {
-                if (!CountryDialogs.show(player, "vault")) CountryDialogs.ledger(services, player, country, 1);
-            }
+            case "" -> services.menus.treasury(player);
             case "deposit" -> deposit(player, country, args);
             case "withdraw" -> withdraw(player, country, args);
             case "list" -> list(player, country, args);
@@ -65,7 +62,7 @@ public final class VaultSub implements SubCommand {
             services.eraMessages.send(player, "vault-bad-page", "page", String.valueOf(page));
             return;
         }
-        CountryDialogs.ledger(services, player, country, page);
+        services.menus.ledger(player, page);
     }
 
     private void deposit(Player player, Country country, String[] args) {
@@ -113,7 +110,7 @@ public final class VaultSub implements SubCommand {
     }
 
     private void withdraw(Player player, Country country, String[] args) {
-        if (!country.canWithdraw(player.getUniqueId())) {
+        if (!services.ranks.can(country, player.getUniqueId(), RankPermission.WITHDRAW)) {
             services.eraMessages.send(player, "vault-no-withdraw");
             return;
         }
@@ -200,7 +197,7 @@ public final class VaultSub implements SubCommand {
             services.eraMessages.send(player, "usage-vault-trust");
             return;
         }
-        UUID uuid = memberByName(country, args[1]);
+        UUID uuid = Names.member(country, args[1]);
         if (uuid == null) {
             services.eraMessages.send(player, "vault-trusted-not-member");
             return;
@@ -230,16 +227,6 @@ public final class VaultSub implements SubCommand {
             names.add(name != null ? name : uuid.toString());
         }
         services.eraMessages.send(player, "vault-trusted-list", "players", String.join(", ", names));
-    }
-
-    private UUID memberByName(Country country, String name) {
-        for (UUID uuid : country.getMembers()) {
-            OfflinePlayer member = Bukkit.getOfflinePlayer(uuid);
-            if (name.equalsIgnoreCase(member.getName())) {
-                return uuid;
-            }
-        }
-        return null;
     }
 
     private String pretty(Material material) {

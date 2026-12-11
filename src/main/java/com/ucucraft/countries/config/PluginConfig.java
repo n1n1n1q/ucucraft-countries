@@ -58,10 +58,6 @@ public final class PluginConfig {
         return cfg().getString("country.name-pattern", "^[A-Za-z0-9_ ]+$");
     }
 
-    public boolean inviteLeaderOnly() {
-        return cfg().getBoolean("country.invite-leader-only", true);
-    }
-
     public int listPageSize() {
         return cfg().getInt("list.page-size", 10);
     }
@@ -91,9 +87,9 @@ public final class PluginConfig {
         return cfg().getInt("claim.per-member-bonus", 4);
     }
 
-    /** If true, only the leader may claim or unclaim land; otherwise leader and trusted members. */
-    public boolean claimLeaderOnly() {
-        return cfg().getBoolean("claim.leader-only", true);
+    /** How far from the player, in chunks, the land office map may claim or release land. */
+    public int claimRemoteRadius() {
+        return Math.max(0, cfg().getInt("claim.remote-radius", 7));
     }
 
     public boolean claimRequireAdjacent() {
@@ -210,6 +206,29 @@ public final class PluginConfig {
     /** Placeholder identifier, i.e. the "country" in %country_name%. */
     public String placeholderIdentifier() {
         return cfg().getString("placeholders.identifier", "country");
+    }
+
+    /** Texture shown for a menu element, as a sprite path in the block atlas. */
+    public String menuSprite(String name, String fallback) {
+        return cfg().getString("menu.sprites." + name, fallback);
+    }
+
+    /** Land office map width in chunks when it opens; odd, so the player sits in the middle. */
+    public int menuMapSize() {
+        return oddSize(cfg().getInt("menu.map.default-size", 9));
+    }
+
+    public int menuMapMaxSize() {
+        return Math.max(menuMapMinSize(), oddSize(cfg().getInt("menu.map.max-size", 15)));
+    }
+
+    public int menuMapMinSize() {
+        return oddSize(cfg().getInt("menu.map.min-size", 5));
+    }
+
+    private static int oddSize(int size) {
+        int clamped = Math.max(3, Math.min(21, size));
+        return clamped % 2 == 0 ? clamped + 1 : clamped;
     }
 
     public boolean dynmapEnabled() {

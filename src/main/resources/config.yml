@@ -32,8 +32,24 @@ country:
   name-max-length: 24
   # Allowed characters for country names. Space is included so names can be multiple words.
   name-pattern: "^[A-Za-z0-9_ ]+$"
-  # If true, only the leader may invite new members.
-  invite-leader-only: true
+
+# The country hierarchy, from the top. The first rank belongs to the leader alone and has every
+# permission; new members join at the last rank. Displays are MiniMessage.
+# Permissions: invite, kick, promote, claim, withdraw.
+# kick and promote only reach citizens ranked below the actor, and promote stops one rank
+# below the actor's own. Vault access granted per member (/country vault trust) still works.
+ranks:
+  - id: king
+    display: "<gold>King</gold>"
+  - id: noble
+    display: "<light_purple>Noble</light_purple>"
+    permissions: [invite, kick, promote, claim, withdraw]
+  - id: citizen
+    display: "<aqua>Citizen</aqua>"
+    permissions: [invite]
+  - id: rookie
+    display: "<gray>Rookie</gray>"
+    permissions: []
 
 list:
   # Countries shown per page in /country list.
@@ -50,8 +66,9 @@ claim:
   base-limit: 16
   # Extra chunks granted per country member (used when the current era defines no chunk limit of its own).
   per-member-bonus: 4
-  # If true, only the leader may claim/unclaim; otherwise leader and trusted members.
-  leader-only: true
+  # Who may claim and release land is set by rank permissions (ranks: above).
+  # How far, in chunks, the land office map may claim or release land from where you stand.
+  remote-radius: 7
   # New claims must touch an existing claim of the same country (the first is free).
   require-adjacent: true
   # Worlds where claiming is not allowed.
@@ -134,6 +151,30 @@ dynmap:
     line-weight: 2
     line-opacity: 0.8
     fill-opacity: 0.35
+
+# The /country menus. Sprites are textures from the block atlas (block/<name>), drawn inline in
+# menu text; swap any that a resource pack changes. Unlisted ones use the defaults shown.
+menu:
+  map:
+    # Land office map width in chunks (odd numbers; the player stands in the middle).
+    default-size: 9
+    min-size: 5
+    max-size: 15
+  sprites:
+    map-own: "block/lime_concrete"
+    map-claimable: "block/lime_stained_glass"
+    map-ally: "block/light_blue_concrete"
+    map-enemy: "block/red_concrete"
+    map-foreign: "block/orange_concrete"
+    map-wild: "block/sandstone_top"
+    map-closed: "block/bedrock"
+    registry: "block/bookshelf"
+    my-country: "block/lodestone_top"
+    land: "block/cartography_table_top"
+    treasury: "block/barrel_top"
+    embassy: "block/lectern_top"
+    progress: "block/enchanting_table_top"
+    path: "block/crafting_table_front"
 
 # BlockShips recipe and operation gates, keyed by the vendor's item or vessel ID.
 # Use IDs from eras.yml. Unlisted IDs are unrestricted. Unknown era IDs lock that entry.
