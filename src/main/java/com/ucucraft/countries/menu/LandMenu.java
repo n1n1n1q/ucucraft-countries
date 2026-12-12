@@ -11,8 +11,8 @@ import com.ucucraft.countries.api.ChunkPos;
 import com.ucucraft.countries.model.Country;
 import com.ucucraft.countries.rank.RankPermission;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import com.ucucraft.countries.menu.Ui.Button;
+import com.ucucraft.countries.menu.Ui.Block;
 import net.kyori.adventure.text.Component;
 
 /** A clickable map of the chunks around the player; north is up. */
@@ -61,12 +61,12 @@ final class LandMenu {
         int used = own == null ? 0 : services.claims.count(own.getId());
         int limit = own == null ? 0 : services.claims.limit(own);
 
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         body.add(Ui.text(header(here, own, used, limit)));
         body.add(Ui.text(legend()));
 
-        List<ActionButton> cells = new ArrayList<>();
+        List<Button> cells = new ArrayList<>();
         for (int dz = -radius; dz <= radius; dz++) {
             for (int dx = -radius; dx <= radius; dx++) {
                 ChunkPos pos = new ChunkPos(here.world(), here.x() + dx, here.z() + dz);
@@ -126,7 +126,7 @@ final class LandMenu {
         return line.append(Component.text("   ")).append(ui.t("menu-land-legend-you")).build();
     }
 
-    private ActionButton cell(Player player, ChunkPos pos, boolean center, boolean inReach, boolean closedWorld,
+    private Button cell(Player player, ChunkPos pos, boolean center, boolean inReach, boolean closedWorld,
                               Country own, boolean manager, int used, int limit) {
         String x = String.valueOf(pos.x());
         String z = String.valueOf(pos.z());

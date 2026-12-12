@@ -155,6 +155,21 @@ dynmap:
 # The /country menus. Sprites are textures from the block atlas (block/<name>), drawn inline in
 # menu text; swap any that a resource pack changes. Unlisted ones use the defaults shown.
 menu:
+  # MC GUI (https://github.com/resourcepack-ai/mcgui): with that plugin installed, every menu but the
+  # treasury chest is an HTML page the player points at with the mouse, written to
+  # plugins/MCGUI/pages/countries/. Style it with custom.css in that folder.
+  pages:
+    # auto: pages when MC GUI is installed; dialog: always the built-in dialogs.
+    renderer: auto
+    # Folder in MC GUI's pages folder with the game's textures (MC GUI's examples/vanilla/VanillaTextures.java
+    # writes them there from a client jar). Without it, textures show as swatches of their colour.
+    textures: "vanilla"
+    # Tint over the world round the menu; blank fills the screen instead. Adding "blur" blurs the world
+    # behind it too, which redraws the whole screen every frame: it costs players frame rate.
+    overlay: "rgba(6, 10, 12, 0.6)"
+    # Page size in maps (128 pixels each). Smaller draws faster, sends less on every click and costs
+    # players less frame rate, but is softer; 16x9 is MC GUI's sharpest. Blank uses MC GUI's views.size.
+    size: "14x8"
   map:
     # Land office map width in chunks (odd numbers; the player stands in the middle).
     default-size: 9

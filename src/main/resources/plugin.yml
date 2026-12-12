@@ -4,7 +4,7 @@ main: com.ucucraft.countries.CountriesPlugin
 api-version: '26.4'
 author: ucucraft
 description: Countries, claims, diplomacy, shared vaults, and era-based equipment and ship unlocks for Paper.
-softdepend: [PlaceholderAPI, dynmap, Titles]
+softdepend: [PlaceholderAPI, dynmap, Titles, MCGUI]
 commands:
   country:
     description: Manage countries.

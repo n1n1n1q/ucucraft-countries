@@ -11,8 +11,8 @@ import com.ucucraft.countries.manager.DiplomacyManager.Kind;
 import com.ucucraft.countries.manager.DiplomacyManager.Offer;
 import com.ucucraft.countries.model.Country;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import com.ucucraft.countries.menu.Ui.Button;
+import com.ucucraft.countries.menu.Ui.Block;
 import net.kyori.adventure.text.Component;
 
 /** Offers waiting for an answer, current allies and enemies, each a click from its record. */
@@ -36,7 +36,7 @@ final class EmbassyMenu {
         }
         boolean leader = own.isLeader(player.getUniqueId());
         List<Offer> offers = services.diplomacy.pending(own.getId());
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         body.add(Ui.text(ui.t("menu-embassy-body", "allies", String.valueOf(own.getAllies().size()),
                 "wars", String.valueOf(own.getWars().size()), "offers", String.valueOf(offers.size()))));
@@ -44,7 +44,7 @@ final class EmbassyMenu {
             body.add(Ui.text(ui.t("menu-diplo-leader-only")));
         }
 
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         for (Offer offer : offers) {
             Country from = services.countries.getById(offer.getFrom());
             if (from == null) {
@@ -66,7 +66,7 @@ final class EmbassyMenu {
         ui.show(player, ui.t("menu-embassy-title"), body, List.of(), buttons, menus.backToHall(), 2);
     }
 
-    private void relation(List<ActionButton> buttons, java.util.Set<UUID> ids, String sprite, String fallback, String tip) {
+    private void relation(List<Button> buttons, java.util.Set<UUID> ids, String sprite, String fallback, String tip) {
         for (UUID id : ids) {
             Country other = services.countries.getById(id);
             if (other != null) {

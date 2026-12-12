@@ -18,8 +18,8 @@ import com.ucucraft.countries.path.Path;
 import com.ucucraft.countries.rank.Rank;
 import com.ucucraft.countries.rank.RankPermission;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import com.ucucraft.countries.menu.Ui.Button;
+import com.ucucraft.countries.menu.Ui.Block;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -56,7 +56,7 @@ final class CountryMenu {
         }
         UUID viewer = player.getUniqueId();
         boolean member = country.isMember(viewer);
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         body.add(Ui.card(Ui.flag(country), card(country)));
         if (!member) {
@@ -66,7 +66,7 @@ final class CountryMenu {
         if (member && !services.eras.registry().isEmpty()) {
             body.add(Ui.text(menus.progress.strip(country)));
         }
-        List<ActionButton> buttons = member ? ownButtons(player, country) : foreignButtons(player, country, back);
+        List<Button> buttons = member ? ownButtons(player, country) : foreignButtons(player, country, back);
         Component title = ui.t(member ? "menu-country-title-own" : "menu-country-title", "country", country.getName());
         ui.show(player, title, body, List.of(), buttons, menus.back(ui.t("menu-back"), back), 2);
     }
@@ -152,10 +152,10 @@ final class CountryMenu {
         return result;
     }
 
-    private List<ActionButton> ownButtons(Player player, Country country) {
+    private List<Button> ownButtons(Player player, Country country) {
         UUID viewer = player.getUniqueId();
         boolean leader = country.isLeader(viewer);
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         buttons.add(ui.button(ui.iconLabel("citizens", "block/bookshelf", ui.t("menu-country-citizens")),
                 ui.t("menu-country-citizens-tip"), Ui.WIDE, p -> members(p, List.of())));
         if (services.ranks.can(country, viewer, RankPermission.INVITE)) {
@@ -194,8 +194,8 @@ final class CountryMenu {
         return buttons;
     }
 
-    private List<ActionButton> foreignButtons(Player player, Country country, Consumer<Player> back) {
-        List<ActionButton> buttons = new ArrayList<>();
+    private List<Button> foreignButtons(Player player, Country country, Consumer<Player> back) {
+        List<Button> buttons = new ArrayList<>();
         Country own = menus.countryOf(player);
         if (own == null) {
             for (Invite invite : services.invites.pending(player.getUniqueId())) {
@@ -243,7 +243,7 @@ final class CountryMenu {
         return buttons;
     }
 
-    private ActionButton diplomacy(boolean leader, String label, String tooltip, Consumer<Player> action) {
+    private Button diplomacy(boolean leader, String label, String tooltip, Consumer<Player> action) {
         return leader
                 ? ui.button(ui.t(label), ui.t(tooltip), Ui.WIDE, action)
                 : ui.inert(ui.t(label), ui.t("menu-diplo-leader-only"), Ui.WIDE);
@@ -257,11 +257,11 @@ final class CountryMenu {
             menus.hub(player, feedback);
             return;
         }
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         body.add(Ui.text(ui.t("menu-citizens-body", "country", country.getName(),
                 "count", String.valueOf(country.getMembers().size()))));
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         for (Rank rank : services.ranks.all()) {
             for (UUID id : holders(country, rank)) {
                 boolean online = Bukkit.getPlayer(id) != null;
@@ -285,14 +285,14 @@ final class CountryMenu {
         String name = Ui.name(target);
         Rank rank = services.ranks.of(country, target);
         boolean online = Bukkit.getPlayer(target) != null;
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         body.add(Ui.card(Ui.headItem(target), ui.t("menu-citizen-card",
                 "player", name, "rank", rank.display(),
                 "status", services.messages.text(online ? "menu-online" : "menu-offline"),
                 "vault", services.messages.text(services.ranks.can(country, target, RankPermission.WITHDRAW)
                         ? "menu-citizen-vault-yes" : "menu-citizen-vault-no"))));
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         Rank up = services.ranks.promotionFor(country, viewer, target);
         if (up != null) {
             buttons.add(ui.button(ui.t("menu-citizen-promote", "rank", up.display()), null, Ui.WIDE,
@@ -328,10 +328,10 @@ final class CountryMenu {
             menus.hub(player, feedback);
             return;
         }
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         body.add(Ui.text(ui.t("menu-invite-body", "seconds", String.valueOf(services.config.inviteDurationSeconds()))));
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         buttons.add(ui.button(ui.t("menu-invite-send"), ui.t("menu-invite-send-tip"), Ui.WIDE, (p, response) -> {
             String name = Ui.input(response, "player");
             invite(p, name, name.isEmpty() ? List.of(ui.t("menu-name-empty")) : menus.run(p, "invite", name));
@@ -361,10 +361,10 @@ final class CountryMenu {
             menus.hub(player, feedback);
             return;
         }
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         body.add(Ui.text(ui.t("menu-rename-body")));
-        List<ActionButton> buttons = List.of(ui.button(ui.t("menu-rename-confirm"), null, Ui.WIDE, (p, response) -> {
+        List<Button> buttons = List.of(ui.button(ui.t("menu-rename-confirm"), null, Ui.WIDE, (p, response) -> {
             String name = Ui.input(response, "name");
             if (name.isEmpty()) {
                 rename(p, name, List.of(ui.t("menu-name-empty")));

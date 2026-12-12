@@ -16,8 +16,8 @@ import com.ucucraft.countries.path.Path;
 import com.ucucraft.countries.path.PathTier;
 import com.ucucraft.countries.path.buff.AbilityBuff;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import com.ucucraft.countries.menu.Ui.Button;
+import com.ucucraft.countries.menu.Ui.Block;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -97,7 +97,7 @@ final class ProgressMenu {
         Era current = services.eras.eraOf(country);
         Era next = services.eras.nextEra(country);
         int total = services.eras.registry().size();
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         body.add(Ui.text(Component.text().append(ladder(country)).appendNewline()
                 .append(ui.t("menu-era-ladder-caption", "index", String.valueOf(current.getIndex() + 1),
@@ -106,7 +106,7 @@ final class ProgressMenu {
         body.add(Ui.card(ItemStack.of(current.getIcon()), ui.t("menu-era-current", "era", current.getDisplay(),
                 "time", duration(System.currentTimeMillis() - country.getEraSince()))));
 
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         if (next == null) {
             body.add(Ui.text(ui.t("menu-era-final")));
         } else {
@@ -186,7 +186,7 @@ final class ProgressMenu {
             return;
         }
         Path own = services.paths.pathOf(country);
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         List<Component> intro = new ArrayList<>();
         if (own == null) {
@@ -205,7 +205,7 @@ final class ProgressMenu {
         }
         body.add(Ui.text(Ui.lines(intro)));
 
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         for (Path path : services.paths.registry().all()) {
             boolean mine = own != null && own.getId().equalsIgnoreCase(path.getId());
             List<Component> tip = new ArrayList<>();
@@ -234,7 +234,7 @@ final class ProgressMenu {
             paths(player, feedback, back);
             return;
         }
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         List<Component> lines = new ArrayList<>();
         for (String line : path.getDescription()) {
@@ -254,7 +254,7 @@ final class ProgressMenu {
             body.add(Ui.card(icon, Ui.lines(tierLines)));
         }
 
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         Path own = services.paths.pathOf(country);
         boolean mine = own != null && own.getId().equalsIgnoreCase(path.getId());
         boolean allowed = !services.paths.registry().leaderOnly() || country.isLeader(player.getUniqueId());

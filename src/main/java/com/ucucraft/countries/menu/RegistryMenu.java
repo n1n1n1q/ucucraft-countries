@@ -14,8 +14,8 @@ import com.ucucraft.countries.model.Country;
 import com.ucucraft.countries.path.Path;
 import com.ucucraft.countries.rank.RankPermission;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import com.ucucraft.countries.menu.Ui.Button;
+import com.ucucraft.countries.menu.Ui.Block;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -65,28 +65,28 @@ final class RegistryMenu {
         Country own = menus.countryOf(player);
         boolean canInvite = own != null && services.ranks.can(own, player.getUniqueId(), RankPermission.INVITE);
 
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         body.add(Ui.text(header(query, entries, session.registrySort, page, pages)));
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         List<Entry> shown = entries.subList(page * PAGE_SIZE, Math.min(entries.size(), (page + 1) * PAGE_SIZE));
         for (Entry entry : shown) {
             if (entry.country() != null) {
                 Country country = entry.country();
-                body.add(Ui.card(Ui.flag(country), card(country, own, entry.matchedMembers())));
-                buttons.add(ui.button(Component.text().append(swatch(country)).append(Component.text("  "))
+                Button open = ui.button(Component.text().append(swatch(country)).append(Component.text("  "))
                                 .append(Component.text(country.getName(), relationColor(country, own))).build(),
                         ui.t("menu-registry-open-tip", "country", country.getName()), Ui.WIDE,
-                        p -> menus.country.overview(p, country, List.of(), this::open)));
+                        p -> menus.country.overview(p, country, List.of(), this::open));
+                body.add(Ui.card(Ui.flag(country), card(country, own, entry.matchedMembers()), open));
             } else {
                 Player loner = entry.loner();
-                body.add(Ui.card(Ui.headItem(loner.getUniqueId()), ui.t("menu-registry-loner", "player", loner.getName())));
                 Component label = Component.text().append(Ui.head(loner.getUniqueId()))
                         .append(Component.text("  " + loner.getName(), NamedTextColor.YELLOW)).build();
-                buttons.add(canInvite
+                Button invite = canInvite
                         ? ui.button(label, ui.t("menu-registry-invite-tip", "player", loner.getName()), Ui.WIDE,
                                 p -> open(p, menus.run(p, "invite", loner.getName())))
-                        : ui.inert(label, ui.t("menu-entry-stateless"), Ui.WIDE));
+                        : ui.inert(label, ui.t("menu-entry-stateless"), Ui.WIDE);
+                body.add(Ui.card(Ui.headItem(loner.getUniqueId()), ui.t("menu-registry-loner", "player", loner.getName()), invite));
             }
         }
         if (entries.isEmpty()) {

@@ -213,6 +213,26 @@ public final class PluginConfig {
         return cfg().getString("menu.sprites." + name, fallback);
     }
 
+    /** Whether menus are drawn as MC GUI pages when that plugin is installed. */
+    public boolean menuPagesEnabled() {
+        return !"dialog".equalsIgnoreCase(cfg().getString("menu.pages.renderer", "auto"));
+    }
+
+    /** Folder inside MC GUI's pages folder holding the game's textures, as MC GUI's VanillaTextures writes them. */
+    public String menuPageTextures() {
+        return cfg().getString("menu.pages.textures", "vanilla");
+    }
+
+    /** MC GUI overlay for menu pages: the tint over the world round the panel, optionally "blur"; blank fills the screen. */
+    public String menuPageOverlay() {
+        return cfg().getString("menu.pages.overlay", "rgba(6, 10, 12, 0.6)");
+    }
+
+    /** MC GUI view size of menu pages in maps, like "14x8"; blank for MC GUI's own views.size. */
+    public String menuPageSize() {
+        return cfg().getString("menu.pages.size", "14x8");
+    }
+
     /** Land office map width in chunks when it opens; odd, so the player sits in the middle. */
     public int menuMapSize() {
         return oddSize(cfg().getInt("menu.map.default-size", 9));

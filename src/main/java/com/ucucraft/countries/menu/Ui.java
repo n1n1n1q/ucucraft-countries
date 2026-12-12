@@ -21,7 +21,6 @@ import com.ucucraft.countries.Services;
 import com.ucucraft.countries.model.Country;
 
 import io.papermc.paper.dialog.Dialog;
-import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
@@ -39,7 +38,10 @@ import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.text.object.PlayerHeadObjectContents;
 
-/** Building blocks shared by every menu screen: text, textures, buttons and dialogs. */
+/**
+ * Building blocks shared by every menu screen: text, textures, buttons, and the screens they make.
+ * A screen is drawn as an MC GUI page when that plugin is in use, else as a dialog.
+ */
 final class Ui {
 
     static final TextColor TITLE = TextColor.color(0xE9BE72);
@@ -189,59 +191,100 @@ final class Ui {
         return result;
     }
 
-    // ---- dialogs ----
+    // ---- screens ----
 
-    static DialogBody text(Component text) {
-        return DialogBody.plainMessage(text, TEXT_WIDTH);
+    /** Something shown in a screen's body. */
+    sealed interface Block permits Text, Card, Note {
     }
 
-    static DialogBody card(ItemStack item, Component description) {
-        return DialogBody.item(item)
-                .description(DialogBody.plainMessage(description, 250))
-                .showDecorations(false)
-                .showTooltip(true)
-                .width(24)
-                .height(24)
-                .build();
+    /** A paragraph of formatted text. */
+    record Text(Component text) implements Block {
+    }
+
+    /** An item beside its description; with an action the whole card is clickable. */
+    record Card(ItemStack item, Component text, Button action) implements Block {
+    }
+
+    /** What the last action said, shown above the rest. */
+    record Note(Component text) implements Block {
+    }
+
+    /** A text field; its value reaches the buttons that read input. */
+    record Input(String key, Component label, String initial, int maxLength) {
+    }
+
+    /** What the player typed, by input key. */
+    interface Response {
+        String text(String key);
+    }
+
+    /**
+     * A button. Without an action it is a label or a locked option. Buttons that read input are the
+     * ones a page offers when the player goes to type.
+     */
+    record Button(Component label, Component tooltip, int width, BiConsumer<Player, Response> action, boolean readsInput) {
+        boolean enabled() {
+            return action != null;
+        }
+    }
+
+    /** One screen, drawn as a dialog or as a page. */
+    record Screen(Component title, List<Block> body, List<Input> inputs, List<Button> buttons, Button exit,
+                  int columns, boolean confirm) {
+    }
+
+    /** Draws screens somewhere other than a dialog. */
+    interface Pages {
+        /** Draws the screen for the player; false when a dialog has to do instead. */
+        boolean show(Player player, Screen screen);
+
+        /** Takes the player's page down, if they have one open; true if one was. */
+        boolean close(Player player);
+    }
+
+    private Pages pages;
+
+    void pages(Pages pages) {
+        this.pages = pages;
+    }
+
+    static Block text(Component text) {
+        return new Text(text);
+    }
+
+    static Block card(ItemStack item, Component description) {
+        return new Card(item, description, null);
+    }
+
+    static Block card(ItemStack item, Component description, Button action) {
+        return new Card(item, description, action);
     }
 
     /** Captured action results, shown above the rest of the screen. */
-    static void feedback(List<DialogBody> body, List<Component> feedback) {
+    static void feedback(List<Block> body, List<Component> feedback) {
         if (feedback != null && !feedback.isEmpty()) {
-            body.add(text(lines(feedback)));
+            body.add(new Note(lines(feedback)));
         }
     }
 
-    ActionButton button(Component label, Component tooltip, int width, Consumer<Player> onClick) {
-        return button(label, tooltip, width, (player, response) -> onClick.accept(player));
+    Button button(Component label, Component tooltip, int width, Consumer<Player> onClick) {
+        return new Button(label.colorIfAbsent(LABEL), tooltip == null ? null : tooltip.colorIfAbsent(TIP), width,
+                onClick == null ? null : (player, response) -> onClick.accept(player), false);
     }
 
-    /** A button that runs on the server; the screen stays up until the next one replaces it. */
-    ActionButton button(Component label, Component tooltip, int width, BiConsumer<Player, DialogResponseView> onClick) {
-        if (onClick == null) {
-            return ActionButton.create(label.colorIfAbsent(MUTED), tooltip, width, null);
-        }
-        return ActionButton.create(label.colorIfAbsent(LABEL), tooltip == null ? null : tooltip.colorIfAbsent(TIP), width,
-                DialogAction.customClick((response, audience) -> {
-                    if (!(audience instanceof Player player) || !player.isOnline()) {
-                        return;
-                    }
-                    try {
-                        onClick.accept(player, response);
-                    } catch (RuntimeException e) {
-                        services.plugin.getLogger().log(Level.WARNING, "Menu action failed", e);
-                        player.closeDialog();
-                    }
-                }, ONCE));
+    /** A button that reads what the player typed. */
+    Button button(Component label, Component tooltip, int width, BiConsumer<Player, Response> onClick) {
+        return new Button(label.colorIfAbsent(LABEL), tooltip == null ? null : tooltip.colorIfAbsent(TIP), width,
+                onClick, onClick != null);
     }
 
-    ActionButton close() {
-        return button(t("menu-close"), null, WIDE, Player::closeDialog);
+    Button close() {
+        return button(t("menu-close"), null, WIDE, this::closeAll);
     }
 
     /** A button that does nothing, used for labels and locked options. */
-    ActionButton inert(Component label, Component tooltip, int width) {
-        return ActionButton.create(label.colorIfAbsent(MUTED), tooltip == null ? null : tooltip.colorIfAbsent(TIP), width, null);
+    Button inert(Component label, Component tooltip, int width) {
+        return new Button(label.colorIfAbsent(MUTED), tooltip == null ? null : tooltip.colorIfAbsent(TIP), width, null, false);
     }
 
     /** Label with a texture in front of it. */
@@ -249,36 +292,139 @@ final class Ui {
         return Component.text().append(sprite(sprite, fallback)).append(Component.text("  ")).append(label).build();
     }
 
-    void show(Player player, Component title, List<DialogBody> body, List<? extends DialogInput> inputs,
-              List<ActionButton> buttons, ActionButton exit, int columns) {
+    void show(Player player, Component title, List<Block> body, List<Input> inputs,
+              List<Button> buttons, Button exit, int columns) {
+        show(player, new Screen(title.colorIfAbsent(TITLE), body, inputs, buttons, exit, Math.max(1, columns), false));
+    }
+
+    /** Yes/no screen for actions that cannot be undone. */
+    void confirm(Player player, Component title, Component message, Component yes, Consumer<Player> onYes,
+                 Consumer<Player> onNo) {
+        List<Button> buttons = List.of(
+                button(yes.colorIfAbsent(NamedTextColor.RED), null, 140, onYes),
+                button(t("menu-cancel"), null, 140, onNo));
+        show(player, new Screen(title.colorIfAbsent(TITLE), List.of(text(message.colorIfAbsent(BODY))), List.of(),
+                buttons, null, 2, true));
+    }
+
+    void show(Player player, Screen screen) {
         leaveChest(player);
-        DialogBase base = DialogBase.builder(title.colorIfAbsent(TITLE))
+        if (pages != null) {
+            try {
+                if (pages.show(player, screen)) {
+                    return;
+                }
+            } catch (RuntimeException e) {
+                services.plugin.getLogger().log(Level.WARNING, "Could not draw a menu page; showing a dialog", e);
+            }
+        }
+        dialog(player, screen);
+    }
+
+    /**
+     * The screen as a dialog. Pages cannot take typing, so they come here for that, with only the
+     * inputs and the buttons that read them; back draws the whole screen again.
+     */
+    void typing(Player player, Screen screen) {
+        List<Button> readers = new ArrayList<>();
+        for (Button button : screen.buttons()) {
+            if (button.readsInput()) {
+                readers.add(button);
+            }
+        }
+        List<Block> body = new ArrayList<>();
+        for (Block block : screen.body()) {
+            if (block instanceof Note) {
+                body.add(block);
+            }
+        }
+        Button back = button(t("menu-back"), null, WIDE, p -> show(p, screen));
+        closePage(player);
+        dialog(player, new Screen(screen.title(), body, screen.inputs(), readers, back, 1, false));
+    }
+
+    void dialog(Player player, Screen screen) {
+        List<DialogBody> body = new ArrayList<>();
+        List<ActionButton> buttons = new ArrayList<>();
+        for (Block block : screen.body()) {
+            switch (block) {
+                case Text text -> body.add(DialogBody.plainMessage(text.text(), TEXT_WIDTH));
+                case Note note -> body.add(DialogBody.plainMessage(note.text(), TEXT_WIDTH));
+                case Card card -> {
+                    body.add(DialogBody.item(card.item())
+                            .description(DialogBody.plainMessage(card.text(), 250))
+                            .showDecorations(false)
+                            .showTooltip(true)
+                            .width(24)
+                            .height(24)
+                            .build());
+                    if (card.action() != null) {
+                        buttons.add(actionButton(card.action()));
+                    }
+                }
+            }
+        }
+        List<DialogInput> inputs = new ArrayList<>();
+        for (Input input : screen.inputs()) {
+            inputs.add(DialogInput.text(input.key(), input.label().colorIfAbsent(BODY)).width(250)
+                    .maxLength(input.maxLength()).initial(input.initial() == null ? "" : input.initial()).build());
+        }
+        for (Button button : screen.buttons()) {
+            buttons.add(actionButton(button));
+        }
+        DialogBase base = DialogBase.builder(screen.title())
                 .canCloseWithEscape(true)
                 .pause(false)
                 .afterAction(DialogBase.DialogAfterAction.NONE)
                 .body(body)
                 .inputs(inputs)
                 .build();
-        DialogType type = buttons.isEmpty()
-                ? (exit != null ? DialogType.notice(exit) : DialogType.notice())
-                : DialogType.multiAction(buttons, exit, Math.max(1, columns));
+        ActionButton exit = screen.exit() == null ? null : actionButton(screen.exit());
+        DialogType type;
+        if (screen.confirm() && buttons.size() == 2) {
+            type = DialogType.confirmation(buttons.get(0), buttons.get(1));
+        } else if (buttons.isEmpty()) {
+            type = exit != null ? DialogType.notice(exit) : DialogType.notice();
+        } else {
+            type = DialogType.multiAction(buttons, exit, screen.columns());
+        }
         player.showDialog(Dialog.create(factory -> factory.empty().base(base).type(type)));
     }
 
-    /** Yes/no screen for actions that cannot be undone. */
-    void confirm(Player player, Component title, Component message, Component yes, Consumer<Player> onYes,
-                 Consumer<Player> onNo) {
-        leaveChest(player);
-        DialogBase base = DialogBase.builder(title.colorIfAbsent(TITLE))
-                .canCloseWithEscape(true)
-                .pause(false)
-                .afterAction(DialogBase.DialogAfterAction.NONE)
-                .body(List.of(text(message.colorIfAbsent(BODY))))
-                .build();
-        DialogType type = DialogType.confirmation(
-                button(yes.colorIfAbsent(NamedTextColor.RED), null, 140, onYes),
-                button(t("menu-cancel"), null, 140, onNo));
-        player.showDialog(Dialog.create(factory -> factory.empty().base(base).type(type)));
+    private ActionButton actionButton(Button button) {
+        if (!button.enabled()) {
+            return ActionButton.create(button.label(), button.tooltip(), button.width(), null);
+        }
+        return ActionButton.create(button.label(), button.tooltip(), button.width(),
+                DialogAction.customClick((response, audience) -> {
+                    if (audience instanceof Player player) {
+                        run(player, button, response::getText);
+                    }
+                }, ONCE));
+    }
+
+    /** Runs a button for the player, whichever screen it was on. */
+    void run(Player player, Button button, Response response) {
+        if (!player.isOnline() || !button.enabled()) {
+            return;
+        }
+        try {
+            button.action().accept(player, response);
+        } catch (RuntimeException e) {
+            services.plugin.getLogger().log(Level.WARNING, "Menu action failed", e);
+            closeAll(player);
+        }
+    }
+
+    /** Takes down whatever menu the player has open. */
+    void closeAll(Player player) {
+        player.closeDialog();
+        closePage(player);
+    }
+
+    /** Takes down the player's page; true if one was open. */
+    boolean closePage(Player player) {
+        return pages != null && pages.close(player);
     }
 
     /** A dialog over an open chest menu would leave the server thinking the chest is still open. */
@@ -288,14 +434,13 @@ final class Ui {
         }
     }
 
-    /** Text typed into a dialog input, trimmed; empty when blank or missing. */
-    static String input(DialogResponseView response, String key) {
-        String value = response == null ? null : response.getText(key);
+    /** Text typed into an input, trimmed; empty when blank or missing. */
+    static String input(Response response, String key) {
+        String value = response == null ? null : response.text(key);
         return value == null ? "" : value.trim().replaceAll("\\s+", " ");
     }
 
-    static DialogInput textInput(String key, Component label, String initial, int maxLength) {
-        return DialogInput.text(key, label.colorIfAbsent(BODY)).width(250).maxLength(maxLength)
-                .initial(initial == null ? "" : initial).build();
+    static Input textInput(String key, Component label, String initial, int maxLength) {
+        return new Input(key, label, initial == null ? "" : initial, maxLength);
     }
 }

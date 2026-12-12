@@ -200,13 +200,32 @@ java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain 
 
 ## Charter Hall menus
 
-`/country` opens the Charter Hall. Every screen except the treasury is a dialog (the same
-screens datapack dialogs use), built by the plugin from live data. Buttons run the same checks
-as the chat commands; their replies appear at the top of the next screen instead of in chat, so
-nothing sends you to the command line. Textures are vanilla sprites and player faces drawn
-inside the text, so no resource pack is needed.
+`/country` opens the Charter Hall. Buttons run the same checks as the chat commands; their
+replies appear at the top of the next screen instead of in chat, so nothing sends you to the
+command line. Every screen except the treasury is drawn one of two ways:
 
-- **Country registry** — a dialog of flag cards, six per page: each country's banner with its
+- **With [MC GUI](https://github.com/resourcepack-ai/mcgui)** (0.9.1 or newer) installed, as an
+  HTML page in front of the player, who points with the mouse and clicks; hover shows each
+  button's tip, the wheel scrolls, sneaking closes it. Flags are drawn from the banner's patterns,
+  faces are the players' own skins, and the land office is a grid of chunk squares. Pages cannot
+  take typing, so a search box or name field opens a small dialog to type in, and the page comes
+  back with the result.
+- **Without it** (or with `menu.pages.renderer: dialog`), as dialogs: the same screens datapack
+  dialogs use, with vanilla sprites and faces drawn inside the text, and no resource pack.
+
+MC GUI pages are written to `plugins/MCGUI/pages/countries/`: `theme.css` (replaced on every
+start), one `<uuid>.html` per player that MC GUI reloads as screens change, and an optional
+`custom.css` of your own, loaded after the theme. MC GUI's `live-reload` must stay on. For the
+game's own textures on the pages (block and item icons, map squares), copy them from a client jar
+with MC GUI's `examples/vanilla/VanillaTextures.java` into `plugins/MCGUI/pages/vanilla/`
+(`menu.pages.textures`); without them, icons show as swatches of their colour. `menu.pages.overlay`
+sets the tint over the world round the menu (blank fills the whole screen; "blur" also blurs the world,
+at a cost in frame rate). `menu.pages.size` is the page size in maps, 14x8 by default: smaller pages
+draw faster and send less on each click, but are softer. In MC GUI's own `config.yml`, set
+`views.hover-layers` to 32 or so: players' clients then draw button hovers themselves instead of waiting
+for the server to draw and send every hover (MC GUI ships it off).
+
+- **Country registry** — flag cards, six per page, with the search box on top: each country's banner with its
   ruler, era, citizens, land, path and your relation. One search box finds countries by name and
   by any citizen's name, and wanderers without a country (with an invite button if you may
   invite). Sort by citizens, era, land or name. A button per country opens its record, where

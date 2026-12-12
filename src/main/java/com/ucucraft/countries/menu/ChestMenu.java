@@ -23,6 +23,10 @@ import net.kyori.adventure.text.Component;
 /** A chest screen whose slots are buttons. Items can never be taken out of it by hand. */
 final class ChestMenu implements InventoryHolder {
 
+    /** Takes down any other menu (an MC GUI page) before a chest opens; true if one was up. */
+    static java.util.function.Predicate<Player> beforeOpen = player -> false;
+    private static Plugin owner;
+
     private final String kind;
     private final Inventory inventory;
     private final Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
@@ -104,6 +108,15 @@ final class ChestMenu implements InventoryHolder {
             return;
         }
         player.closeDialog();
+        if (beforeOpen.test(player) && owner != null) {
+            // The page's view gives the player back their place first; the chest follows a tick later.
+            Bukkit.getScheduler().runTask(owner, () -> {
+                if (player.isOnline()) {
+                    player.openInventory(inventory);
+                }
+            });
+            return;
+        }
         player.openInventory(inventory);
     }
 
@@ -118,6 +131,7 @@ final class ChestMenu implements InventoryHolder {
 
         Clicks(Plugin plugin) {
             this.plugin = plugin;
+            owner = plugin;
         }
 
         @EventHandler(ignoreCancelled = true)

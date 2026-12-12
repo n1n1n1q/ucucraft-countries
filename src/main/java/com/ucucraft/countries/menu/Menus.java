@@ -18,8 +18,8 @@ import com.ucucraft.countries.config.Feedback;
 import com.ucucraft.countries.manager.InviteManager.Invite;
 import com.ucucraft.countries.model.Country;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import com.ucucraft.countries.menu.Ui.Button;
+import com.ucucraft.countries.menu.Ui.Block;
 import net.kyori.adventure.text.Component;
 
 /**
@@ -61,6 +61,10 @@ public final class Menus implements Listener {
         this.progress = new ProgressMenu(this);
         services.plugin.getServer().getPluginManager().registerEvents(this, services.plugin);
         services.plugin.getServer().getPluginManager().registerEvents(new ChestMenu.Clicks(services.plugin), services.plugin);
+        if (services.plugin.getServer().getPluginManager().isPluginEnabled("MCGUI")) {
+            ui.pages(McGuiPages.attach(services, ui));
+        }
+        ChestMenu.beforeOpen = ui::closePage;
     }
 
     // ---- entry points used by commands ----
@@ -113,9 +117,9 @@ public final class Menus implements Listener {
 
     void hub(Player player, List<Component> feedback) {
         Country own = countryOf(player);
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         buttons.add(ui.button(ui.iconLabel("registry", "block/bookshelf", ui.t("menu-hub-registry")),
                 ui.t("menu-hub-registry-tip"), Ui.WIDE, this::registry));
         if (own == null) {
@@ -154,21 +158,21 @@ public final class Menus implements Listener {
     }
 
     /** Back button that returns to the hall. */
-    ActionButton backToHall() {
+    Button backToHall() {
         return ui.button(ui.t("menu-back-hall"), null, Ui.WIDE, p -> hub(p, List.of()));
     }
 
-    ActionButton back(Component label, Consumer<Player> target) {
+    Button back(Component label, Consumer<Player> target) {
         return ui.button(label, null, Ui.WIDE, target);
     }
 
     void found(Player player, String typed, List<Component> feedback) {
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         body.add(Ui.card(Ui.flag(null), ui.t("menu-found-body",
                 "min", String.valueOf(services.config.nameMinLength()),
                 "max", String.valueOf(services.config.nameMaxLength()))));
         Ui.feedback(body, feedback);
-        List<ActionButton> buttons = List.of(ui.button(ui.t("menu-found-confirm"), ui.t("menu-found-confirm-tip"), Ui.WIDE,
+        List<Button> buttons = List.of(ui.button(ui.t("menu-found-confirm"), ui.t("menu-found-confirm-tip"), Ui.WIDE,
                 (p, response) -> {
                     String name = Ui.input(response, "name");
                     List<Component> result = name.isEmpty() ? List.of(ui.t("menu-name-empty")) : run(p, "create", name);
@@ -184,10 +188,10 @@ public final class Menus implements Listener {
     }
 
     void invitations(Player player, List<Component> feedback) {
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         body.add(Ui.text(ui.t("menu-invitations-body")));
         Ui.feedback(body, feedback);
-        List<ActionButton> buttons = new ArrayList<>();
+        List<Button> buttons = new ArrayList<>();
         for (Invite invite : services.invites.pending(player.getUniqueId())) {
             Country inviting = services.countries.getByName(invite.getCountryName());
             if (inviting == null) {
@@ -215,7 +219,7 @@ public final class Menus implements Listener {
 
     /** Result screen with a single way back, for actions started from a chest menu. */
     void notice(Player player, Component title, List<Component> feedback, Consumer<Player> back) {
-        List<DialogBody> body = new ArrayList<>();
+        List<Block> body = new ArrayList<>();
         Ui.feedback(body, feedback);
         ui.show(player, title, body, List.of(), List.of(), ui.button(ui.t("menu-back"), null, Ui.WIDE, back), 1);
     }
