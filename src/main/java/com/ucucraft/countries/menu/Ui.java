@@ -145,13 +145,20 @@ final class Ui {
     // ---- items ----
 
     static ItemStack item(Material material, Component name, List<Component> lore) {
-        ItemStack item = ItemStack.of(material);
-        item.editMeta(meta -> {
+        return describe(ItemStack.of(material), name, lore);
+    }
+
+    /** A copy of the item with this name and upright lore, and no vanilla tooltip lines. */
+    static ItemStack describe(ItemStack item, Component name, List<Component> lore) {
+        ItemStack copy = item.clone();
+        copy.editMeta(meta -> {
+            // Heads and renamed banners ignore the item name, so the custom name carries it too.
             meta.itemName(name);
+            meta.customName(name.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
             meta.lore(plain(lore));
             meta.addItemFlags(ItemFlag.values());
         });
-        return item;
+        return copy;
     }
 
     static ItemStack filler(Material material) {

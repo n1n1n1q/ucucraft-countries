@@ -32,6 +32,7 @@ public final class Menus implements Listener {
     static final class Session {
         int mapSize;
         int registryPage;
+        int treasuryPage = 1;
         String registryQuery = "";
         RegistryMenu.Sort registrySort = RegistryMenu.Sort.CITIZENS;
     }
@@ -77,11 +78,11 @@ public final class Menus implements Listener {
     }
 
     public void treasury(Player player) {
-        treasury.open(player, List.of());
+        treasury.open(player, 1, List.of());
     }
 
     public void ledger(Player player, int page) {
-        treasury.ledger(player, page, List.of());
+        treasury.open(player, page, List.of());
     }
 
     // ---- shared plumbing ----

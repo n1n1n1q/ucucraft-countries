@@ -15,7 +15,7 @@ A Paper (26.4) plugin for creating and managing countries.
 | `/country rename <name>` | Rename your country (leader only). |
 | `/country info [name]` | Show name, leader, members and land. |
 | `/country list [page]` | Browse all countries in chat, 10 per page. |
-| `/country registry` | Open the country registry: every flag on a grid, with search. |
+| `/country registry` | Open the country registry: every country's flag card, with search and sorting. |
 | `/country promote <player>` | Raise a lower-ranked citizen one rank. |
 | `/country demote <player>` | Lower a lower-ranked citizen one rank. |
 | `/country kick <player>` | Exile a lower-ranked citizen. |
@@ -200,16 +200,17 @@ java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain 
 
 ## Charter Hall menus
 
-`/country` opens the Charter Hall. Every screen is built by the plugin from live data, and
-buttons run the same checks as the chat commands; their replies appear at the top of the next
-screen instead of in chat, so nothing sends you to the command line. Textures are vanilla
-block sprites and player faces drawn inside the text, so no resource pack is needed.
+`/country` opens the Charter Hall. Every screen except the treasury is a dialog (the same
+screens datapack dialogs use), built by the plugin from live data. Buttons run the same checks
+as the chat commands; their replies appear at the top of the next screen instead of in chat, so
+nothing sends you to the command line. Textures are vanilla sprites and player faces drawn
+inside the text, so no resource pack is needed.
 
-- **Country registry** — a chest grid of every country's flag, with ruler, era, path,
-  citizens, land and your relation in the tooltip. One search box at the top finds countries
-  by name and players by name (showing their country, or offering an invite if they have none).
-  Sort by citizens, era, land or name. Clicking a flag opens the country's record, where rulers
-  propose or end alliances, declare war and offer peace.
+- **Country registry** — a dialog of flag cards, six per page: each country's banner with its
+  ruler, era, citizens, land, path and your relation. One search box finds countries by name and
+  by any citizen's name, and wanderers without a country (with an invite button if you may
+  invite). Sort by citizens, era, land or name. A button per country opens its record, where
+  rulers propose or end alliances, declare war and offer peace.
 - **My country** — the flag, the hierarchy drawn as a tree from the ruler down, and the era
   ladder with progress to the next era. Citizens, invitations, the flag (from the banner in the
   leader's hand), renaming, leaving and disbanding all happen here; each citizen's card has
@@ -217,8 +218,11 @@ block sprites and player faces drawn inside the text, so no resource pack is nee
 - **Land office** — a map of the chunks around you, north up, coloured by owner. Click wild
   land to claim it and your own land to release it; `−` / `+` resize the map. The header shows
   how much of the chunk allowance is used.
-- **Treasury** — deposit the held stack, withdraw by item and amount, browse every stored stack,
-  and (leader) choose who may withdraw.
+- **Treasury** — an ordinary chest showing the vault's real slots, one vault page at a time.
+  Left-click a stack to take it, right-click to take half, shift-click to take every item of that
+  kind; shift-click items in your own inventory to store them. Era reserve caps still apply.
+  Everyone looking at the same vault sees changes at once. The ruler's tripwire hook opens vault
+  access, where clicking a citizen's head grants or revokes withdrawals.
 - **Embassy** — offers waiting for an answer, allies and enemies.
 - **Era & path** — every era's icon in order, the current and next era, each requirement with a
   progress bar, what the next era unlocks, and the path list with tier details and abilities.

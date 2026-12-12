@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -22,7 +21,10 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 
-/** Every country as a banner on a chest grid, with one search box for countries and players. */
+/**
+ * Every country as a flag card in a dialog, with one search box for countries and players,
+ * a sort order and pages.
+ */
 final class RegistryMenu {
 
     enum Sort {
@@ -33,8 +35,7 @@ final class RegistryMenu {
         }
     }
 
-    private static final int GRID_START = 9;
-    private static final int GRID_SIZE = 36;
+    private static final int PAGE_SIZE = 6;
 
     private final Menus menus;
     private final Services services;
@@ -46,97 +47,173 @@ final class RegistryMenu {
         this.ui = menus.ui;
     }
 
-    /** One grid cell: a country, possibly found through a member's name, or a stateless player. */
+    /** One card: a country, possibly found through a member's name, or a stateless player. */
     private record Entry(Country country, List<UUID> matchedMembers, Player loner) {
     }
 
     void open(Player player) {
+        open(player, List.of());
+    }
+
+    void open(Player player, List<Component> feedback) {
         Menus.Session session = menus.session(player);
         String query = session.registryQuery;
         List<Entry> entries = search(player, query, session.registrySort);
-        int pages = Math.max(1, (entries.size() + GRID_SIZE - 1) / GRID_SIZE);
+        int pages = Math.max(1, (entries.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         session.registryPage = Math.max(0, Math.min(session.registryPage, pages - 1));
         int page = session.registryPage;
-
-        Component title = query.isEmpty() ? ui.t("menu-registry-title")
-                : ui.t("menu-registry-title-search", "query", query);
-        ChestMenu menu = new ChestMenu(6, title);
         Country own = menus.countryOf(player);
+        boolean canInvite = own != null && services.ranks.can(own, player.getUniqueId(), RankPermission.INVITE);
 
-        menu.set(0, Ui.item(Material.DARK_OAK_DOOR, ui.t("menu-back-hall"), List.of()), p -> menus.hub(p, List.of()));
-        List<Component> searchLore = new ArrayList<>();
-        searchLore.add(ui.t("menu-registry-search-lore"));
-        if (!query.isEmpty()) {
-            searchLore.add(ui.t("menu-registry-search-current", "query", query));
+        List<DialogBody> body = new ArrayList<>();
+        Ui.feedback(body, feedback);
+        body.add(Ui.text(header(query, entries, session.registrySort, page, pages)));
+        List<ActionButton> buttons = new ArrayList<>();
+        List<Entry> shown = entries.subList(page * PAGE_SIZE, Math.min(entries.size(), (page + 1) * PAGE_SIZE));
+        for (Entry entry : shown) {
+            if (entry.country() != null) {
+                Country country = entry.country();
+                body.add(Ui.card(Ui.flag(country), card(country, own, entry.matchedMembers())));
+                buttons.add(ui.button(Component.text().append(swatch(country)).append(Component.text("  "))
+                                .append(Component.text(country.getName(), relationColor(country, own))).build(),
+                        ui.t("menu-registry-open-tip", "country", country.getName()), Ui.WIDE,
+                        p -> menus.country.overview(p, country, List.of(), this::open)));
+            } else {
+                Player loner = entry.loner();
+                body.add(Ui.card(Ui.headItem(loner.getUniqueId()), ui.t("menu-registry-loner", "player", loner.getName())));
+                Component label = Component.text().append(Ui.head(loner.getUniqueId()))
+                        .append(Component.text("  " + loner.getName(), NamedTextColor.YELLOW)).build();
+                buttons.add(canInvite
+                        ? ui.button(label, ui.t("menu-registry-invite-tip", "player", loner.getName()), Ui.WIDE,
+                                p -> open(p, menus.run(p, "invite", loner.getName())))
+                        : ui.inert(label, ui.t("menu-entry-stateless"), Ui.WIDE));
+            }
         }
-        menu.set(4, Ui.item(Material.SPYGLASS, ui.t("menu-registry-search"), searchLore), this::searchForm);
+        if (entries.isEmpty()) {
+            body.add(Ui.text(ui.t(query.isEmpty() ? "menu-registry-empty" : "menu-registry-no-match", "query", query)));
+        }
+
+        buttons.add(ui.button(ui.iconLabel("search", "item/spyglass", ui.t("menu-registry-search")),
+                ui.t("menu-registry-search-tip"), Ui.WIDE, (p, response) -> {
+                    Menus.Session s = menus.session(p);
+                    s.registryQuery = Ui.input(response, "query").replace("<", "").replace(">", "");
+                    s.registryPage = 0;
+                    open(p);
+                }));
+        buttons.add(ui.button(ui.iconLabel("sort", "item/comparator", ui.t("menu-registry-sort",
+                        "sort", ui.raw("menu-registry-sort-" + session.registrySort.name().toLowerCase()))),
+                ui.t("menu-registry-sort-tip", "next",
+                        ui.raw("menu-registry-sort-" + session.registrySort.next().name().toLowerCase())), Ui.WIDE, p -> {
+                    Menus.Session s = menus.session(p);
+                    s.registrySort = s.registrySort.next();
+                    s.registryPage = 0;
+                    open(p);
+                }));
         if (!query.isEmpty()) {
-            menu.set(5, Ui.item(Material.BARRIER, ui.t("menu-registry-clear"), List.of()), p -> {
+            buttons.add(ui.button(ui.iconLabel("clear", "item/barrier", ui.t("menu-registry-clear")), null, Ui.WIDE, p -> {
                 Menus.Session s = menus.session(p);
                 s.registryQuery = "";
                 s.registryPage = 0;
                 open(p);
-            });
+            }));
         }
-        if (own != null) {
-            menu.set(8, named(Ui.flag(own), ui.t("menu-registry-own", "country", own.getName()), List.of()),
-                    p -> menus.country.overview(p, List.of()));
-        } else {
-            menu.set(8, Ui.item(Material.WRITABLE_BOOK, ui.t("menu-hub-found"), List.of(ui.t("menu-hub-found-tip"))),
-                    p -> menus.found(p, "", List.of()));
-        }
-
-        int from = page * GRID_SIZE;
-        for (int i = 0; i < GRID_SIZE && from + i < entries.size(); i++) {
-            Entry entry = entries.get(from + i);
-            if (entry.country() != null) {
-                Country country = entry.country();
-                menu.set(GRID_START + i, countryItem(country, own, entry.matchedMembers()), p -> {
-                    p.closeInventory();
-                    menus.country.overview(p, country, List.of(), this::open);
-                });
-            } else {
-                Player loner = entry.loner();
-                boolean invite = own != null && services.ranks.can(own, player.getUniqueId(), RankPermission.INVITE);
-                menu.set(GRID_START + i, lonerItem(loner, invite), invite ? p -> {
-                    p.closeInventory();
-                    menus.notice(p, ui.t("menu-invite-title"), menus.run(p, "invite", loner.getName()), this::open);
-                } : null);
-            }
-        }
-        if (entries.isEmpty()) {
-            menu.set(GRID_START + 13, Ui.item(Material.PAPER,
-                    ui.t(query.isEmpty() ? "menu-registry-empty" : "menu-registry-no-match", "query", query), List.of()), null);
-        }
-
         if (page > 0) {
-            menu.set(45, Ui.item(Material.ARROW, ui.t("menu-page-previous"), List.of()), p -> {
+            buttons.add(ui.button(ui.t("menu-page-previous"), null, Ui.WIDE, p -> {
                 menus.session(p).registryPage--;
                 open(p);
-            });
+            }));
         }
         if (page < pages - 1) {
-            menu.set(53, Ui.item(Material.ARROW, ui.t("menu-page-next"), List.of()), p -> {
+            buttons.add(ui.button(ui.t("menu-page-next"), null, Ui.WIDE, p -> {
                 menus.session(p).registryPage++;
                 open(p);
-            });
+            }));
         }
-        menu.set(49, Ui.item(Material.BOOK, ui.t("menu-registry-page", "page", String.valueOf(page + 1),
-                "pages", String.valueOf(pages)), List.of(ui.t("menu-registry-count",
-                "count", String.valueOf(services.countries.allSorted().size())))), null);
-        menu.set(47, Ui.item(Material.COMPARATOR, ui.t("menu-registry-sort"), sortLore(session.registrySort)), p -> {
-            Menus.Session s = menus.session(p);
-            s.registrySort = s.registrySort.next();
-            s.registryPage = 0;
-            open(p);
-        });
+        if (own != null) {
+            buttons.add(ui.button(ui.iconLabel("my-country", "block/lodestone_top", ui.t("menu-hub-country")),
+                    ui.t("menu-hub-country-tip"), Ui.WIDE, p -> menus.country.overview(p, List.of())));
+        } else {
+            buttons.add(ui.button(ui.iconLabel("found", "block/smithing_table_front", ui.t("menu-hub-found")),
+                    ui.t("menu-hub-found-tip"), Ui.WIDE, p -> menus.found(p, "", List.of())));
+        }
 
-        ItemStack frame = Ui.filler(Material.BLACK_STAINED_GLASS_PANE);
-        for (int slot = 0; slot < 9; slot++) {
-            if (menu.getInventory().getItem(slot) == null) menu.set(slot, frame, null);
-            if (menu.getInventory().getItem(45 + slot) == null) menu.set(45 + slot, frame, null);
+        Component title = query.isEmpty() ? ui.t("menu-registry-title") : ui.t("menu-registry-title-search", "query", query);
+        ui.show(player, title, body,
+                List.of(Ui.textInput("query", ui.t("menu-registry-search-input"), query, 24)),
+                buttons, menus.backToHall(), 2);
+    }
+
+    private Component header(String query, List<Entry> entries, Sort sort, int page, int pages) {
+        long countries = entries.stream().filter(e -> e.country() != null).count();
+        long wanderers = entries.size() - countries;
+        String sortName = ui.raw("menu-registry-sort-" + sort.name().toLowerCase());
+        if (query.isEmpty()) {
+            return ui.t("menu-registry-header", "count", String.valueOf(countries), "sort", sortName,
+                    "page", String.valueOf(page + 1), "pages", String.valueOf(pages));
         }
-        menu.open(player);
+        return ui.t("menu-registry-header-search", "query", query, "count", String.valueOf(countries),
+                "players", String.valueOf(wanderers), "page", String.valueOf(page + 1), "pages", String.valueOf(pages));
+    }
+
+    private Component card(Country country, Country own, List<UUID> matched) {
+        List<Component> lines = new ArrayList<>();
+        Component name = Component.text(country.getName(), relationColor(country, own)).decorate(TextDecoration.BOLD);
+        String relation = relation(country, own);
+        lines.add(relation == null ? name : name.append(Component.text("  ")).append(ui.t(relation)));
+        Component ruler = ui.t("menu-entry-leader", "leader", country.getLeaderName());
+        if (!services.eras.registry().isEmpty()) {
+            ruler = ruler.append(Component.text("  ·  ", NamedTextColor.DARK_GRAY)).append(menus.eraBadge(country));
+        }
+        lines.add(ruler);
+        long online = country.getMembers().stream().filter(id -> Bukkit.getPlayer(id) != null).count();
+        Component stats = ui.t("menu-entry-citizens", "count", String.valueOf(country.getMembers().size()),
+                        "online", String.valueOf(online))
+                .append(Component.text("  ·  ", NamedTextColor.DARK_GRAY))
+                .append(ui.t("menu-entry-land", "chunks", String.valueOf(services.claims.count(country.getId()))));
+        lines.add(stats);
+        if (services.paths.enabled()) {
+            Path path = services.paths.pathOf(country);
+            lines.add(ui.t("menu-entry-path", "path", path != null ? path.getDisplay() : services.messages.text("none")));
+        }
+        for (UUID member : matched) {
+            lines.add(Component.text().append(Ui.head(member)).append(Component.text(" "))
+                    .append(ui.t("menu-entry-match", "player", Ui.name(member))).build());
+        }
+        return Ui.lines(lines);
+    }
+
+    /** A wool texture in the flag's base colour, as a small swatch on the button. */
+    private static Component swatch(Country country) {
+        ItemStack flag = Ui.flag(country);
+        String type = flag.getType().name();
+        String color = type.endsWith("_BANNER") ? type.substring(0, type.length() - "_BANNER".length()).toLowerCase() : "white";
+        return Ui.spritePath("block/" + color + "_wool");
+    }
+
+    private static String relation(Country country, Country own) {
+        if (own == null) {
+            return null;
+        }
+        if (own.getId().equals(country.getId())) {
+            return "menu-relation-own";
+        }
+        if (own.isAllied(country.getId())) {
+            return "menu-relation-ally";
+        }
+        return own.isAtWar(country.getId()) ? "menu-relation-war" : "menu-relation-neutral";
+    }
+
+    private static TextColor relationColor(Country country, Country own) {
+        if (own == null) {
+            return NamedTextColor.GOLD;
+        }
+        if (own.getId().equals(country.getId())) {
+            return NamedTextColor.GREEN;
+        }
+        if (own.isAllied(country.getId())) {
+            return NamedTextColor.AQUA;
+        }
+        return own.isAtWar(country.getId()) ? NamedTextColor.RED : NamedTextColor.GOLD;
     }
 
     private List<Entry> search(Player viewer, String query, Sort sort) {
@@ -177,110 +254,5 @@ final class RegistryMenu {
             case ERA -> Comparator.comparingInt((Country c) -> -c.getEraIndex()).thenComparing(byName);
             case LAND -> Comparator.comparingInt((Country c) -> -services.claims.count(c.getId())).thenComparing(byName);
         };
-    }
-
-    private List<Component> sortLore(Sort current) {
-        List<Component> lore = new ArrayList<>();
-        for (Sort sort : Sort.values()) {
-            Component label = ui.t("menu-registry-sort-" + sort.name().toLowerCase());
-            lore.add(sort == current
-                    ? Component.text("▶ ", NamedTextColor.GOLD).append(label.colorIfAbsent(NamedTextColor.YELLOW))
-                    : Component.text("   ").append(label.colorIfAbsent(NamedTextColor.GRAY)));
-        }
-        lore.add(Component.empty());
-        lore.add(ui.t("menu-registry-sort-hint"));
-        return lore;
-    }
-
-    private ItemStack countryItem(Country country, Country own, List<UUID> matched) {
-        TextColor color;
-        String relation;
-        if (own == null) {
-            color = NamedTextColor.GOLD;
-            relation = null;
-        } else if (own.getId().equals(country.getId())) {
-            color = NamedTextColor.GREEN;
-            relation = "menu-relation-own";
-        } else if (own.isAllied(country.getId())) {
-            color = NamedTextColor.AQUA;
-            relation = "menu-relation-ally";
-        } else if (own.isAtWar(country.getId())) {
-            color = NamedTextColor.RED;
-            relation = "menu-relation-war";
-        } else {
-            color = NamedTextColor.GOLD;
-            relation = "menu-relation-neutral";
-        }
-        Path path = services.paths.enabled() ? services.paths.pathOf(country) : null;
-        long online = country.getMembers().stream().filter(id -> Bukkit.getPlayer(id) != null).count();
-        List<Component> lore = new ArrayList<>();
-        lore.add(ui.t("menu-entry-leader", "leader", country.getLeaderName()));
-        if (!services.eras.registry().isEmpty()) {
-            lore.add(ui.t("menu-entry-era", "era", menus.eraName(country)));
-        }
-        if (services.paths.enabled()) {
-            lore.add(ui.t("menu-entry-path", "path", path != null ? path.getDisplay() : services.messages.text("none")));
-        }
-        lore.add(ui.t("menu-entry-citizens", "count", String.valueOf(country.getMembers().size()),
-                "online", String.valueOf(online)));
-        lore.add(ui.t("menu-entry-land", "chunks", String.valueOf(services.claims.count(country.getId()))));
-        if (relation != null) {
-            lore.add(ui.t(relation));
-        }
-        for (UUID member : matched) {
-            lore.add(ui.t("menu-entry-match", "player", Ui.name(member)));
-        }
-        lore.add(Component.empty());
-        lore.add(ui.t("menu-entry-click"));
-        return named(Ui.flag(country),
-                Component.text(country.getName(), color).decorate(TextDecoration.BOLD), lore);
-    }
-
-    private ItemStack lonerItem(Player loner, boolean canInvite) {
-        List<Component> lore = new ArrayList<>();
-        lore.add(ui.t("menu-entry-stateless"));
-        if (canInvite) {
-            lore.add(Component.empty());
-            lore.add(ui.t("menu-entry-invite"));
-        }
-        ItemStack head = Ui.headItem(loner.getUniqueId());
-        return named(head, Component.text(loner.getName(), NamedTextColor.YELLOW), lore);
-    }
-
-    private static ItemStack named(ItemStack item, Component name, List<Component> lore) {
-        ItemStack copy = item.clone();
-        copy.editMeta(meta -> {
-            meta.itemName(name);
-            meta.customName(null);
-            List<Component> upright = new ArrayList<>();
-            for (Component line : lore) {
-                upright.add(line.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
-            }
-            meta.lore(upright);
-            meta.addItemFlags(org.bukkit.inventory.ItemFlag.values());
-        });
-        return copy;
-    }
-
-    private void searchForm(Player player) {
-        player.closeInventory();
-        Menus.Session session = menus.session(player);
-        List<DialogBody> body = List.of(Ui.text(ui.t("menu-search-body")));
-        List<ActionButton> buttons = new ArrayList<>();
-        buttons.add(ui.button(ui.t("menu-search-confirm"), null, Ui.WIDE, (p, response) -> {
-            Menus.Session s = menus.session(p);
-            s.registryQuery = Ui.input(response, "query");
-            s.registryPage = 0;
-            open(p);
-        }));
-        buttons.add(ui.button(ui.t("menu-registry-clear"), null, Ui.WIDE, p -> {
-            Menus.Session s = menus.session(p);
-            s.registryQuery = "";
-            s.registryPage = 0;
-            open(p);
-        }));
-        ui.show(player, ui.t("menu-search-title"), body,
-                List.of(Ui.textInput("query", ui.t("menu-search-input"), session.registryQuery, 24)),
-                buttons, menus.back(ui.t("menu-back-registry"), this::open), 2);
     }
 }

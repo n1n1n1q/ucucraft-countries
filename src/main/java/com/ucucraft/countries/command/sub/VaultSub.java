@@ -80,20 +80,34 @@ public final class VaultSub implements SubCommand {
                 return;
             }
         }
+        store(services, player, country, player.getInventory().getHeldItemSlot(), amount);
+    }
+
+    /**
+     * Moves up to {@code amount} items from one slot of the player's inventory into the vault,
+     * within this era's reserve caps, and reports the outcome.
+     */
+    public static void store(Services services, Player player, Country country, int inventorySlot, int amount) {
+        ItemStack source = player.getInventory().getItem(inventorySlot);
+        if (source == null || source.getType().isAir()) {
+            services.eraMessages.send(player, "vault-empty-hand");
+            return;
+        }
+        amount = Math.min(amount, source.getAmount());
         CountryVault vault = services.vaults.get(country);
-        var reserve = Reserve.of(hand.getType());
+        var reserve = Reserve.of(source.getType());
         var era = services.eras.eraOf(country);
         int requested = amount;
         if (reserve != null && era != null) amount = reserve.space(vault, era.vaultCap(reserve.family()), amount);
         int capRefused = requested - amount;
-        ItemStack toStore = hand.clone();
+        ItemStack toStore = source.clone();
         toStore.setAmount(amount);
 
         int leftover = amount == 0 ? 0 : vault.add(toStore);
         int stored = amount - leftover;
         if (stored > 0) {
-            hand.setAmount(hand.getAmount() - stored);
-            player.getInventory().setItemInMainHand(hand.getAmount() > 0 ? hand : null);
+            source.setAmount(source.getAmount() - stored);
+            player.getInventory().setItem(inventorySlot, source.getAmount() > 0 ? source : null);
             services.vaults.save();
             services.eraMessages.send(player, "vault-deposited",
                     "amount", String.valueOf(stored), "item", pretty(toStore.getType()));
@@ -229,7 +243,7 @@ public final class VaultSub implements SubCommand {
         services.eraMessages.send(player, "vault-trusted-list", "players", String.join(", ", names));
     }
 
-    private String pretty(Material material) {
+    private static String pretty(Material material) {
         return material.name().toLowerCase().replace('_', ' ');
     }
 
