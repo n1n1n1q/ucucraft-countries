@@ -221,7 +221,10 @@ with MC GUI's `examples/vanilla/VanillaTextures.java` into `plugins/MCGUI/pages/
 (`menu.pages.textures`); without them, icons show as swatches of their colour. `menu.pages.overlay`
 sets the tint over the world round the menu (blank fills the whole screen; "blur" also blurs the world,
 at a cost in frame rate). `menu.pages.size` is the page size in maps, 14x8 by default: smaller pages
-draw faster and send less on each click, but are softer. In MC GUI's own `config.yml`, set
+draw faster and send less on each click, but are softer. Each screen is laid out to fit that page
+without scrolling: when its text and buttons would not fit one under the other, the buttons (or the
+land map) move to a column on the right. The theme's spacing, colours and column width are CSS
+variables at the top of `theme.css`, so `custom.css` can change them in one place. In MC GUI's own `config.yml`, set
 `views.hover-layers` to 32 or so: players' clients then draw button hovers themselves instead of waiting
 for the server to draw and send every hover (MC GUI ships it off).
 

@@ -49,6 +49,22 @@ final class PageMarkup {
 
     private static final int TILE_WIDTH = 24;
 
+    /** CSS pixels a page takes round its content: page margin, panel padding and the title. */
+    private static final int CHROME_HEIGHT = 92;
+    /** One map is 128 game pixels, 64 CSS pixels. Without a size MC GUI picks, so assume 14x8. */
+    private static final int MAP_CSS = 64;
+    private static final int DEFAULT_ROWS = 8;
+    private static final int LINE_HEIGHT = 18;
+    private static final int GAP = 8;
+    private static final int BUTTON_HEIGHT = 36;
+    /** On 16x9 and up the theme spaces things out: larger panel padding, taller buttons. */
+    private static final int ROOMY_ROWS = 9;
+    private static final int ROOMY_EXTRA = 24;
+    /** The most buttons the right-hand column holds; more stay under the text. */
+    private static final int SIDE_BUTTONS = 12;
+    private static final int TILE_MIN = 18;
+    private static final int TILE_MAX = 32;
+
     /** Dyes by name, longest first, so light_blue_wool is not taken for blue. */
     private static final List<DyeColor> DYES_LONGEST_FIRST = java.util.Arrays.stream(DyeColor.values())
             .sorted(java.util.Comparator.comparingInt((DyeColor d) -> d.name().length()).reversed())
@@ -59,6 +75,8 @@ final class PageMarkup {
     private final String textures;
     private final String overlay;
     private final String size;
+    /** Height in CSS pixels left for a screen's content under its title. */
+    private final int room;
     private final Map<String, Boolean> present = new ConcurrentHashMap<>();
     private long presentSince = System.currentTimeMillis();
 
@@ -67,6 +85,23 @@ final class PageMarkup {
         this.textures = textures == null ? "" : textures.replace('\\', '/').replaceAll("^/+|/+$", "");
         this.overlay = overlay;
         this.size = size;
+        int rows = rows(size);
+        this.room = rows * MAP_CSS - CHROME_HEIGHT - (rows >= ROOMY_ROWS ? ROOMY_EXTRA : 0);
+    }
+
+    /** The page's height in maps, from "14x8"; the default when blank or unreadable. */
+    private static int rows(String size) {
+        if (size != null) {
+            String[] parts = size.trim().toLowerCase(Locale.ROOT).split("x");
+            if (parts.length == 2) {
+                try {
+                    return Math.max(4, Integer.parseInt(parts[1].trim()));
+                } catch (NumberFormatException ignored) {
+                    // Fall through to the default.
+                }
+            }
+        }
+        return DEFAULT_ROWS;
     }
 
     /** The whole page. Clickable things carry data-id, a key into [targets], and the render number. */
@@ -95,21 +130,22 @@ final class PageMarkup {
         out.append("</header>\n");
 
         // What the last action said, then the fields (a search box sits at the top), then the rest.
+        StringBuilder main = new StringBuilder();
         for (Block block : screen.body()) {
             if (block instanceof Note note) {
-                out.append("<div class=\"note\">").append(html(note.text())).append("</div>\n");
+                main.append("<div class=\"note\">").append(html(note.text())).append("</div>\n");
             }
         }
         if (!screen.inputs().isEmpty()) {
-            out.append("<section class=\"inputs\">\n");
+            main.append("<section class=\"inputs\">\n");
             for (Input input : screen.inputs()) {
-                out.append("<div class=\"field\" data-event=\"countries\" data-id=\"").append(TYPE)
+                main.append("<div class=\"field\" data-event=\"countries\" data-id=\"").append(TYPE)
                         .append("\" data-r=\"").append(render).append("\">")
                         .append("<span class=\"label\">").append(html(input.label())).append("</span>")
                         .append("<span class=\"value\">").append(input.initial().isEmpty() ? "&nbsp;" : text(input.initial()))
                         .append("</span><span class=\"pen\">✎</span></div>\n");
             }
-            out.append("</section>\n");
+            main.append("</section>\n");
         }
 
         List<Block> body = screen.body();
@@ -118,41 +154,83 @@ final class PageMarkup {
             switch (block) {
                 case Note ignored -> {
                 }
-                case Text text -> out.append("<div class=\"text\">").append(html(text.text())).append("</div>\n");
+                case Text text -> main.append("<div class=\"text\">").append(html(text.text())).append("</div>\n");
                 case Card ignored -> {
                     // Cards in a row share a grid.
-                    out.append("<div class=\"cards\">\n");
+                    main.append("<div class=\"cards\">\n");
                     while (i < body.size() && body.get(i) instanceof Card card) {
-                        out.append(card(card, targets, render));
+                        main.append(card(card, targets, render));
                         i++;
                     }
                     i--;
-                    out.append("</div>\n");
+                    main.append("</div>\n");
                 }
             }
         }
 
         List<Button> buttons = screen.buttons();
+        boolean tiles = !buttons.isEmpty() && buttons.stream().allMatch(b -> b.width() <= TILE_WIDTH);
+        int rows = tiles ? (buttons.size() + screen.columns() - 1) / screen.columns() : 0;
+        int stackedColumns = Math.min(screen.columns(), buttons.size() > 9 ? 4 : 3);
+        // Too tall for the page with the buttons under the text: put them in a column beside it.
+        boolean split = !main.isEmpty() && !buttons.isEmpty() && (tiles || buttons.size() <= SIDE_BUTTONS)
+                && contentHeight(screen) + (tiles ? rows * (TILE_MAX + 2) + 12
+                        : (buttons.size() + stackedColumns - 1) / stackedColumns * BUTTON_HEIGHT) > room;
+
+        StringBuilder nav = new StringBuilder();
+        if (tiles) {
+            // Cells shrink so a large map still fits the page's height.
+            int cell = Math.clamp((room - 24) / Math.max(1, rows) - 2, TILE_MIN, TILE_MAX);
+            nav.append("<nav class=\"tiles\" style=\"grid-template-columns: repeat(").append(screen.columns())
+                    .append(", ").append(cell).append("px); grid-auto-rows: ").append(cell).append("px\">\n");
+        } else if (!buttons.isEmpty()) {
+            nav.append("<nav class=\"buttons\" style=\"grid-template-columns: repeat(").append(split ? 1 : stackedColumns)
+                    .append(", 1fr)\">\n");
+        }
+        for (Button button : buttons) {
+            String id = String.valueOf(targets.size());
+            targets.add(button);
+            nav.append(tiles ? tile(button, id, render) : button(button, id, render, "btn")).append('\n');
+        }
         if (!buttons.isEmpty()) {
-            boolean tiles = buttons.stream().allMatch(b -> b.width() <= TILE_WIDTH);
-            if (tiles) {
-                out.append("<nav class=\"tiles\" style=\"grid-template-columns: repeat(").append(screen.columns())
-                        .append(", 34px)\">\n");
-            } else {
-                int columns = Math.min(screen.columns(), 3);
-                out.append("<nav class=\"buttons\" style=\"grid-template-columns: repeat(").append(columns)
-                        .append(", 1fr)\">\n");
+            nav.append("</nav>\n");
+        }
+
+        if (split) {
+            out.append(tiles ? "<div class=\"split map\">\n" : "<div class=\"split\">\n").append("<div class=\"main\">\n").append(main).append("</div>\n")
+                    .append(nav).append("</div>\n");
+        } else {
+            out.append("<div class=\"stack\">\n");
+            if (!main.isEmpty()) {
+                out.append("<div class=\"main\">\n").append(main).append("</div>\n");
             }
-            for (Button button : buttons) {
-                String id = String.valueOf(targets.size());
-                targets.add(button);
-                out.append(tiles ? tile(button, id, render) : button(button, id, render, "btn"));
-                out.append('\n');
-            }
-            out.append("</nav>\n");
+            out.append(nav).append("</div>\n");
         }
         out.append("</main>\n</body></html>\n");
         return out.toString();
+    }
+
+    /** Roughly how tall the text, notes, fields and cards come out, in CSS pixels. */
+    private static int contentHeight(Screen screen) {
+        int height = screen.inputs().size() * (BUTTON_HEIGHT + GAP);
+        int cards = 0;
+        int cardLines = 0;
+        for (Block block : screen.body()) {
+            switch (block) {
+                case Note note -> height += lines(note.text()) * LINE_HEIGHT + 16 + GAP;
+                case Text text -> height += lines(text.text()) * LINE_HEIGHT + GAP;
+                case Card card -> {
+                    cards++;
+                    cardLines = Math.max(cardLines, lines(card.text()));
+                }
+            }
+        }
+        // Cards sit two to a row, each as tall as a flag or its text.
+        return height + (cards + 1) / 2 * (Math.max(64, cardLines * LINE_HEIGHT) + 16 + GAP);
+    }
+
+    private static int lines(Component text) {
+        return (int) PlainTextComponentSerializer.plainText().serialize(text).chars().filter(ch -> ch == '\n').count() + 1;
     }
 
     // ---- pieces ----
@@ -266,7 +344,7 @@ final class PageMarkup {
     static String banner(ItemStack banner) {
         String type = banner.getType().name();
         DyeColor base = dye(type.endsWith("_BANNER") ? type.substring(0, type.length() - "_BANNER".length()) : "WHITE");
-        StringBuilder svg = new StringBuilder("<svg class=\"flag\" viewBox=\"0 0 20 40\" width=\"40\" height=\"80\">");
+        StringBuilder svg = new StringBuilder("<svg class=\"flag\" viewBox=\"0 0 20 40\" width=\"30\" height=\"60\">");
         svg.append("<rect x=\"0\" y=\"0\" width=\"20\" height=\"40\" fill=\"").append(hex(base)).append("\"/>");
         if (banner.getItemMeta() instanceof BannerMeta meta) {
             for (Pattern pattern : meta.getPatterns()) {
