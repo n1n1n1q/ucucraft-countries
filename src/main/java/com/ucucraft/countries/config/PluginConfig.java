@@ -208,27 +208,9 @@ public final class PluginConfig {
         return cfg().getString("placeholders.identifier", "country");
     }
 
-    /** Texture shown for a menu element, as a sprite path in the block atlas. */
-    public String menuSprite(String name, String fallback) {
-        return cfg().getString("menu.sprites." + name, fallback);
-    }
-
-    /** Land office map width in chunks when it opens; odd, so the player sits in the middle. */
-    public int menuMapSize() {
-        return oddSize(cfg().getInt("menu.map.default-size", 9));
-    }
-
-    public int menuMapMaxSize() {
-        return Math.max(menuMapMinSize(), oddSize(cfg().getInt("menu.map.max-size", 15)));
-    }
-
-    public int menuMapMinSize() {
-        return oddSize(cfg().getInt("menu.map.min-size", 5));
-    }
-
-    private static int oddSize(int size) {
-        int clamped = Math.max(3, Math.min(21, size));
-        return clamped % 2 == 0 ? clamped + 1 : clamped;
+    /** How far the land map scrolls from the player, in chunks. */
+    public int menuMapPanRange() {
+        return Math.max(0, Math.min(64, cfg().getInt("menu.map.pan-range", 12)));
     }
 
     public boolean dynmapEnabled() {

@@ -48,6 +48,7 @@ public final class CountriesPlugin extends JavaPlugin {
     private CountryPlaceholders placeholders;
     private DynmapHook dynmap;
     private Runnable detachTitles;
+    private Menus menus;
 
     @Override
     public void onEnable() {
@@ -121,7 +122,8 @@ public final class CountriesPlugin extends JavaPlugin {
         }
 
         CountryCommand countryCommand = new CountryCommand(services);
-        services.menus = new Menus(services, countryCommand);
+        menus = new Menus(services, countryCommand);
+        services.menus = menus;
         bind("country", countryCommand);
         bind("accept", new AcceptCommand(services));
         bind("path", new PathCommand(services));
@@ -149,6 +151,9 @@ public final class CountriesPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (menus != null) {
+            menus.shutdown();
+        }
         if (placeholders != null) {
             placeholders.unregister();
         }

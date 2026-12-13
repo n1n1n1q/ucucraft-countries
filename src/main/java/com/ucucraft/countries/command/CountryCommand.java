@@ -27,6 +27,7 @@ import com.ucucraft.countries.command.sub.PathSub;
 import com.ucucraft.countries.command.sub.PeaceSub;
 import com.ucucraft.countries.command.sub.RenameSub;
 import com.ucucraft.countries.command.sub.UnclaimSub;
+import com.ucucraft.countries.command.sub.UiSub;
 import com.ucucraft.countries.command.sub.VaultSub;
 import com.ucucraft.countries.command.sub.WarSub;
 import com.ucucraft.countries.command.sub.FlagSub;
@@ -64,6 +65,7 @@ public final class CountryCommand implements TabExecutor {
         register(new FlagSub(services));
         register(new MenuSub(services, "registry", Menus::registry));
         register(new MenuSub(services, "map", Menus::land));
+        register(new UiSub(services));
     }
 
     private void register(SubCommand sub) {

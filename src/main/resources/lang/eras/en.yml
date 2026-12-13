@@ -60,7 +60,7 @@ usage-vault-withdraw: "<yellow>Usage: /country vault withdraw <item> [amount]"
 usage-vault-trust: "<yellow>Usage: /country vault trust <player>"
 
 # --- admin ---
-admin-usage: "<yellow>Usage: /countryadmin <complete|revoke|setera|reload> ..."
+admin-usage: "<yellow>Usage: /countryadmin <complete|revoke|setera|setpath|reload|uitest> ..."
 admin-no-permission: "<red>You don't have permission to do that."
 admin-country-not-found: "<red>No country named <yellow>{country}</yellow>."
 admin-criteria-not-found: "<red>No admin criteria <yellow>{criteria}</yellow> for that country's next era."

@@ -37,6 +37,7 @@ public final class AdminCommand implements TabExecutor {
             case "setera" -> setEra(sender, args);
             case "setpath" -> setPath(sender, args);
             case "reload" -> reload(sender);
+            case "uitest" -> uiTest(sender, args);
             default -> services.eraMessages.send(sender, "admin-usage");
         }
         return true;
@@ -162,6 +163,18 @@ public final class AdminCommand implements TabExecutor {
                 "country", target.getName(), "path", path.getDisplay());
     }
 
+    private void uiTest(CommandSender sender, String[] args) {
+        if (denied(sender, "countries.admin.reload") || services.menus == null) {
+            return;
+        }
+        if (args.length > 1 && "purge".equalsIgnoreCase(args[1])) {
+            int removed = services.menus.paper().purgeStrays();
+            sender.sendMessage(net.kyori.adventure.text.Component.text("Removed " + removed + " leftover menu entities."));
+            return;
+        }
+        services.menus.selfTest(sender, args.length > 1 && "live".equalsIgnoreCase(args[1]));
+    }
+
     private void reload(CommandSender sender) {
         if (denied(sender, "countries.admin.reload")) {
             return;
@@ -184,6 +197,9 @@ public final class AdminCommand implements TabExecutor {
         services.messages.load(services.config.language(), services.config.prefix());
         services.eraMessages.load(services.config.language(), services.config.eraPrefix());
         services.pathMessages.load(services.config.language(), services.config.pathPrefix());
+        if (services.menus != null) {
+            services.menus.reload();
+        }
         services.eraMessages.send(sender, "admin-reloaded");
     }
 
@@ -191,9 +207,12 @@ public final class AdminCommand implements TabExecutor {
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                       @NotNull String label, @NotNull String[] args) {
         if (args.length == 1) {
-            return List.of("complete", "revoke", "setera", "setpath", "reload");
+            return List.of("complete", "revoke", "setera", "setpath", "reload", "uitest");
         }
-        if (args.length < 2 || "reload".equalsIgnoreCase(args[0])) {
+        if (args.length == 2 && "uitest".equalsIgnoreCase(args[0])) {
+            return List.of("live", "purge");
+        }
+        if (args.length < 2 || "reload".equalsIgnoreCase(args[0]) || "uitest".equalsIgnoreCase(args[0])) {
             return List.of();
         }
         // The country name may span several arguments, so offer both the next word of a name

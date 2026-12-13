@@ -20,7 +20,7 @@ commands:
   countryadmin:
     description: Administrate country eras and criteria.
     aliases: [ca]
-    usage: /countryadmin <complete|revoke|setera|setpath|reload> ...
+    usage: /countryadmin <complete|revoke|setera|setpath|reload|uitest> ...
 permissions:
   countries.use:
     description: Access to base country commands.

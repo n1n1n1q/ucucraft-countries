@@ -31,6 +31,10 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:26.4.build.61-alpha")
     compileOnly("me.clip:placeholderapi:2.11.6")
     compileOnly("us.dynmap:dynmap-api:3.4-beta-3@jar")
+    testImplementation("io.papermc.paper:paper-api:26.4.build.61-alpha")
+    testImplementation(platform("org.junit:junit-bom:5.11.0"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     if (withTitles) {
         compileOnly("com.ucucraft:ucucraft-titles:1.0.0")
         titlesPlugin("com.ucucraft:ucucraft-titles:1.0.0")
@@ -38,6 +42,20 @@ dependencies {
 }
 
 tasks {
+    test {
+        useJUnitPlatform()
+        // Menu previews (PNG) land here; refresh the golden snapshots with -Pui.updateGolden
+        systemProperty("ui.previewDir", layout.buildDirectory.dir("ui-previews").get().asFile.absolutePath)
+        systemProperty("ui.goldenDir", file("src/test/resources/ui-golden").absolutePath)
+        systemProperty("ui.updateGolden", project.hasProperty("ui.updateGolden").toString())
+        systemProperty("java.awt.headless", "true")
+        testLogging {
+            events("failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            showStandardStreams = false
+        }
+    }
+
     processResources {
         val props = mapOf("version" to version)
         inputs.properties(props)

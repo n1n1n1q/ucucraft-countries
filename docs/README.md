@@ -15,7 +15,7 @@ A Paper (26.4) plugin for creating and managing countries.
 | `/country rename <name>` | Rename your country (leader only). |
 | `/country info [name]` | Show name, leader, members and land. |
 | `/country list [page]` | Browse all countries in chat, 10 per page. |
-| `/country registry` | Open the country registry: every country's flag card, with search and sorting. |
+| `/country registry` | Open the list of countries. |
 | `/country promote <player>` | Raise a lower-ranked citizen one rank. |
 | `/country demote <player>` | Lower a lower-ranked citizen one rank. |
 | `/country kick <player>` | Exile a lower-ranked citizen. |
@@ -28,18 +28,22 @@ A Paper (26.4) plugin for creating and managing countries.
 | `/path use <ability>` | Fire an unlocked path ability. |
 | `/country claim [x z]` | Claim the chunk you are standing in, or the given chunk within `claim.remote-radius`. |
 | `/country unclaim [x z]` | Release the chunk you are standing in, or the given chunk. |
-| `/country map` | Open the land office map. |
+| `/country map` | Open the land map. |
+| `/country ui size <0.5-1.5>` | Make your own menu panel smaller or larger. |
 
 `/c` is an alias for `/country`, `/cpath` for `/path`, and every `/path ...` form also
 works as `/country path ...`. Country names may contain spaces and tab-complete word by word.
 
-Admin: `/countryadmin <complete|revoke|setera|setpath|reload> ...`.
+Admin: `/countryadmin <complete|revoke|setera|setpath|reload|uitest> ...`. `uitest` checks the menus on
+the live server (see [UI.md](UI.md#testing)).
 
 ## Configuration
 
 - `config.yml` — language, message prefixes, invite and diplomacy timings, name rules, ranks,
   announcements, page size, vault size, claim limits and protection, titles, placeholders,
-  dynmap, menu map sizes and textures (full reference: [CONFIG.md](CONFIG.md)).
+  dynmap and the land map range (full reference: [CONFIG.md](CONFIG.md)).
+- `ui.yml` — menu panel size, distance, controls, interruption rules, sounds and colours
+  (full reference: [UI.md](UI.md)).
 - `eras.yml` — the era ladder, its requirements and material gating.
 - `paths.yml` — the paths, the eras that unlock their tiers and every buff number
   (full reference: [PATHS.md](PATHS.md)).
@@ -200,32 +204,22 @@ java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain 
 
 ## Charter Hall menus
 
-`/country` opens the Charter Hall. Every screen except the treasury is a dialog (the same
-screens datapack dialogs use), built by the plugin from live data. Buttons run the same checks
-as the chat commands; their replies appear at the top of the next screen instead of in chat, so
-nothing sends you to the command line. Textures are vanilla sprites and player faces drawn
-inside the text, so no resource pack is needed.
+`/country` opens the Charter Hall as a panel that floats in front of you. You look at a button
+and click it, sneak to go back, and press F to close. Screens: the hall, the list of countries,
+each country's record and citizens, a scrollable land map for claiming, diplomacy, era progress
+and paths. Buttons run the same checks as the chat commands, and what a command would have said
+shows in the panel's status bar. The treasury is an ordinary chest showing the vault's real
+slots. The menu waits behind it while it is open.
 
-- **Country registry** — a dialog of flag cards, six per page: each country's banner with its
-  ruler, era, citizens, land, path and your relation. One search box finds countries by name and
-  by any citizen's name, and wanderers without a country (with an invite button if you may
-  invite). Sort by citizens, era, land or name. A button per country opens its record, where
-  rulers propose or end alliances, declare war and offer peace.
-- **My country** — the flag, the hierarchy drawn as a tree from the ruler down, and the era
-  ladder with progress to the next era. Citizens, invitations, the flag (from the banner in the
-  leader's hand), renaming, leaving and disbanding all happen here; each citizen's card has
-  promote, demote, vault access and exile buttons for those allowed to use them.
-- **Land office** — a map of the chunks around you, north up, coloured by owner. Click wild
-  land to claim it and your own land to release it; `−` / `+` resize the map. The header shows
-  how much of the chunk allowance is used.
-- **Treasury** — an ordinary chest showing the vault's real slots, one vault page at a time.
-  Left-click a stack to take it, right-click to take half, shift-click to take every item of that
-  kind; shift-click items in your own inventory to store them. Era reserve caps still apply.
-  Everyone looking at the same vault sees changes at once. The ruler's tripwire hook opens vault
-  access, where clicking a citizen's head grants or revokes withdrawals.
-- **Embassy** — offers waiting for an answer, allies and enemies.
-- **Era & path** — every era's icon in order, the current and next era, each requirement with a
-  progress bar, what the next era unlocks, and the path list with tier details and abilities.
+No resource pack or datapack is needed. Controls, what happens when an inventory, a dialog,
+chat or a potion effect interrupts the menu, how to customise it, and how it is tested are
+described in [UI.md](UI.md).
+
+- **Treasury**: left-click a stack to take it, right-click to take half, shift-click to take
+  every item of that kind, and shift-click items in your own inventory to store them. Era
+  reserve caps still apply. Everyone looking at the same vault sees changes at once. The
+  ruler's tripwire hook opens vault access, where clicking a citizen's head grants or revokes
+  withdrawals.
 
 The optional datapack (`build/distributions/countries-dialogs.zip`) now only carries the
 regional enchanting-table recipe; the menus no longer need it.

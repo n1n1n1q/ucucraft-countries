@@ -1,0 +1,181 @@
+# Menus
+
+`/country` opens the Charter Hall as a panel floating in front of the player. The panel is
+built from display entities that only that player can see, so it needs no resource pack, no
+datapack and no client mod. The treasury is still an ordinary chest, because it holds real
+items.
+
+## Controls
+
+| Input | Effect |
+| --- | --- |
+| Look | Moves the cursor. The thing under the crosshair lights up and the status bar shows what it does. |
+| Left or right click | Presses the highlighted button. |
+| Scroll wheel | Scrolls the list under the cursor, or the screen itself. The hotbar does not change. |
+| W A S D | Moves the land map. Held keys repeat. |
+| Sneak | Goes back: closes a confirmation, then the current screen, then the menu. |
+| F (swap hands) | Closes the menu. |
+
+The player sits on an invisible seat while the menu is open and is put back where they stood
+when it closes. `/country ui size <0.5-1.5>` makes the panel smaller or larger for that player
+only. The setting is kept between sessions.
+
+## Screens
+
+- **Charter Hall**: the viewer's country card (citizens, land allowance, era, next-era progress,
+  path) and tiles leading to every other screen. Someone without a country sees tiles to found
+  one, answer invitations, browse countries and view the map.
+- **Countries**: three-by-three cards (flag, name in its relation colour, citizens, land, era),
+  with your own country first and the rest ordered by citizens. There is no search, filter or
+  sort, because a server has few countries. Scroll for more.
+- **Country**: the flag, name, era, path and figures, then the citizens list. Clicking a fellow
+  citizen opens their card, where you can promote, demote, grant vault access or kick them.
+  Your own country also has invite, treasury, set flag, rename, and disband or leave. Another
+  country has join (when invited), alliance, peace and war buttons. Buttons the viewer may not
+  use are greyed out, and their tooltip says why.
+- **Land**: a 17 × 11 chunk map, north up, centred on the player and coloured by owner. The
+  player's chunk has a white marker. WASD, the arrow buttons or the wheel move the map up to
+  `menu.map.pan-range` chunks away. Clicking wild land claims it. Clicking your own land asks
+  before releasing it. Clicking another country's land opens its record. Chunks beyond
+  `claim.remote-radius` are dimmed.
+- **Diplomacy**: offers waiting for an answer, allies and wars, and a link to every country.
+- **Progress**: the era ladder, the current and next era, every requirement with its progress,
+  what the next era unlocks, and the advance button.
+- **Paths**: your path, the next tier, abilities with their cooldowns, and every path with its
+  tiers and a choose button.
+
+Every action runs the same `/country` subcommand that chat uses, with the same checks. What
+the command would have printed appears in the status bar instead of chat. A risky action
+(disband, leave, kick, war, release land, a final path choice) asks for confirmation first.
+Text input such as a country name or a player to invite opens a vanilla dialog. The menu waits
+behind it.
+
+## What happens when the game interrupts
+
+| Event | Default | Configurable as |
+| --- | --- | --- |
+| Opening an inventory, including from another plugin | The menu pauses and stays visible. Input is ignored. | `interruptions.inventory-open` |
+| Closing that inventory | The menu resumes. | `interruptions.inventory-close` |
+| A text dialog | The menu pauses until it is answered or cancelled. | — |
+| Chat | Other players' messages are held back and delivered when the menu closes (`world.defer-chat`). Opening chat does not affect the menu. | — |
+| A new potion effect | Nausea, blindness and darkness are hidden again on the player's screen. The FOV stays level. | `interruptions.effect-change`, `view.mask-effects` |
+| Damage, teleport, world change, death, game mode change, leaving the seat | The menu closes and everything is given back. | `interruptions.*` |
+| Logout, plugin disable or reload | The menu closes. Leftover entities are removed on the next start. | — |
+
+The menu does not open in a vehicle, in water, while on fire, while gliding or falling, while
+asleep, in spectator mode, or within `world.combat-seconds` of taking damage. The player gets a
+message explaining why.
+
+While a menu is open the player's hands are hidden on their own screen (except in creative),
+masked effects are hidden on their client only, and a temporary speed modifier keeps speed and
+slowness from changing the field of view. All of this is undone when the menu closes, and the
+server keeps the effects the whole time.
+
+## Customising
+
+`plugins/Countries/ui.yml` holds the panel size, distance, safe screen area, input timing,
+interruption policies, sounds, colours and calibration. `/countryadmin reload` reads it again.
+Menus opened afterwards use the new values.
+
+Text lives in `lang/<language>.yml` under the `ui-*` keys. Write those keys as plain text,
+because the theme colours them. Keys shown as plain text, such as the empty-state messages,
+must not contain MiniMessage tags. The test suite checks this.
+
+### Colour tokens
+
+Set any of these under `theme:` as `#RRGGBB` or `#AARRGGBB`.
+
+| Token | Default | Used for |
+| --- | --- | --- |
+| `panel` / `panel-edge` | `#F01A2025` / `#FF3D4A52` | Panel fill and border |
+| `header` / `footer` | `#FF232C32` / `#FF151A1E` | Title bar, status bar |
+| `overlay` | `#B0080B0D` | Dimming behind confirmations |
+| `surface`, `surface-hover`, `surface-active`, `surface-disabled`, `surface-sunken` | dark greys | Buttons, cards, lists |
+| `accent`, `accent-hover`, `accent-text` | gold | Primary buttons, highlights, progress bars |
+| `text`, `text-muted`, `text-dim`, `title` | cream to grey | Text levels |
+| `success`, `warning`, `danger`, `danger-surface`, `danger-hover`, `info` | | States, risky buttons |
+| `relation-own`, `relation-ally`, `relation-war`, `relation-neutral` | green, blue, red, gold | Country names and chips |
+| `bar-track`, `bar-fill`, `bar-done` | | Progress bars |
+| `map-own`, `map-claimable`, `map-ally`, `map-enemy`, `map-foreign`, `map-wild`, `map-closed`, `map-far`, `map-you`, `map-cursor` | | Land map |
+
+Keep text readable: the tests fail when any text has a contrast below 3:1 against what is
+drawn behind it, in every hover state.
+
+### Calibration
+
+The entity transformations assume the vanilla font (a space is 4 pixels and a line is 10) and
+vanilla item models. A resource pack that changes either can make backgrounds and text drift
+apart. Change the `calibration:` values in that case, then confirm the result with
+`/countryadmin uitest live`.
+
+## Performance
+
+- Each element is one display entity. A screen uses 15–234 entities. The land map is the
+  largest, and the budget is 420. All entities are sent only to the viewer
+  (`visibleByDefault = false`) and are never saved with the chunk.
+- Screens are retained. Each redraw is diffed against what the client already has, and only
+  changed entity fields are sent. Hovering a button changes one or two colours. Scrolling the
+  map recolours cells in place and spawns nothing.
+- Redraws happen only when something changed: input, a result arriving or expiring, or a
+  screen's refresh interval (the land map refreshes every second, other screens every two).
+  An idle open menu costs one ray–plane intersection per tick.
+- Colour and position changes fade on the client over `panel.animation-ticks`, which costs the
+  server nothing.
+
+## Testing
+
+`sh gradlew build` runs the suite. No server is needed.
+
+- **CoreTest**: font metrics, layout (grow, shrink, padding, grid, wrapping at the final width),
+  stable keys, the diff, colours and the theme.
+- **GeometryTest**: the panel stays inside the safe area and clear of the hotbar, health, XP,
+  potion icons and boss bars. It checks 12 window sizes at every GUI scale, 0–2 boss bars and
+  FOV 60–110, and that the largest player size (1.5) still stays on screen. It also checks that looking at any panel pixel puts the
+  cursor on that pixel, that the entity rotation matches the panel frame, that rectangles cover
+  exactly their bounds, and that FOV levelling works.
+- **UiSessionTest**: inventory pause and resume, dialogs (also with an inventory opened during
+  them), confirmations blocking the screen behind, effect remasking, closing on damage,
+  teleport, death and every other close reason, click cooldown and disabled buttons. A fuzzer
+  runs 300 random sequences of input and interruptions. After every step it checks that the
+  client matches the frame, that input never acts while paused, and that closing leaves no
+  entities and no lock behind.
+- **ScreensTest**: every screen for a wanderer, a leader, a citizen and a stress case
+  (24-character names, 99 citizens, 12 countries). Each is drawn from fixture data and the real
+  `en.yml` and checked by `VisualLint`. The lint looks for text overflowing its box, overlapping
+  or covered text, low contrast, anything outside the panel, small or overlapping click
+  targets, z-fighting, duplicate keys and the entity budget. The same checks run with every
+  button hovered and after clicking every button (and confirming). It also tests that map
+  panning stops at the range and that clicks claim or release the right chunk. It fails on
+  missing lang keys.
+- **Previews**: PNGs of every screen are written to `build/ui-previews`, including `-targets`
+  versions that outline the click areas and two full-screen previews with the HUD drawn over
+  them.
+- **Golden snapshots**: `src/test/resources/ui-golden` holds a font-independent rendering of
+  every screen, and any pixel change fails the build. After an intended change, run
+  `sh gradlew test -Pui.updateGolden` and review the new images.
+
+On a live server:
+
+- `/countryadmin uitest` draws every screen from the server's real data for the sender (or the
+  first online player), lints them, and counts menu entities that no open menu owns.
+- `/countryadmin uitest live` also opens the sender's menu and steps through opening an
+  inventory, closing it, receiving nausea, changing screens and closing. After each step it
+  checks the menu state, that the entities match the frame, and that the seat and every entity
+  are gone at the end.
+- `/countryadmin uitest purge` removes leftover menu entities.
+
+## Code map
+
+| Package | Contents |
+| --- | --- |
+| `com.ucucraft.ui.core` | Node tree (`Box`, `Label`, `Paragraph`, `Icon`, `Shape`, `Spacer`), `Layout`, draw ops, `Patch` diff, `Theme`, `FontMetrics`. No Bukkit. |
+| `com.ucucraft.ui.session` | `UiSession` (screen stack, modal, results, interruptions), `Screen`, `Kit` widgets, `UiConfig`, viewport and panel maths. No Bukkit. |
+| `com.ucucraft.ui.paper` | Paper host: entities, seat, click box, input and event listener, effect masking, prompts, `ui.yml` loader, icon resolver. |
+| `com.ucucraft.ui.lint`, `com.ucucraft.ui.preview` | `VisualLint`, `HudModel`, the PNG `Rasterizer`. |
+| `com.ucucraft.countries.menu.screen` | The country screens. They read only `MenuData`. |
+| `com.ucucraft.countries.menu` | `Menus` (entry points), `LiveMenuData`, the treasury chest, `MenuSelfTest`. |
+
+To add a screen, extend `Screen`, build a node tree in `render` from `MenuData`, use `Kit` for
+buttons, and push the screen from another screen with `ui.push(...)`. Give interactive nodes
+stable `id`s. Then add the screen to `ScreensTest.screens()`, which lints it for every kind of
+viewer.

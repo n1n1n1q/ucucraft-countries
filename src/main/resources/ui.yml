@@ -1,0 +1,93 @@
+# Countries menus: a panel drawn with display entities in front of the player.
+# Reload with /countryadmin reload. Changes apply to menus opened afterwards.
+# Full reference: docs/UI.md
+
+panel:
+  # Design size in panel pixels. One panel pixel is one font pixel of the menu text.
+  width: 400
+  height: 224
+  # Ticks the client takes to fade colours and slide moves. 0 snaps instantly.
+  animation-ticks: 2
+  # How long action results stay in the status bar, in ticks.
+  result-ticks: 120
+  # Largest number of drawables (entities) one panel may use. Screens are tested against it.
+  entity-budget: 420
+
+view:
+  # Blocks from the eye to the panel. It moves closer (down to min-distance) when a wall is in
+  # the way, keeping the same size on screen.
+  distance: 1.2
+  min-distance: 0.45
+  # The panel is sized to fit at this field of view and screen shape; wider views and wider
+  # screens show it smaller. Players can resize their own with /country ui size.
+  min-fov: 60
+  min-aspect: 1.6
+  # Part of the screen the panel may cover, from -1 (left / bottom) to 1 (right / top).
+  # The defaults keep clear of the hotbar, health, potion icons and up to two boss bars at every
+  # GUI scale (checked by GeometryTest); a scoreboard sidebar may be partly covered.
+  safe-area:
+    left: -0.62
+    right: 0.62
+    bottom: -0.5
+    top: 0.56
+  # Effects hidden on the player's own screen while a menu is open (the server keeps them).
+  mask-effects:
+    - minecraft:nausea
+    - minecraft:blindness
+    - minecraft:darkness
+  # Hide the first-person hands, which otherwise draw over the panel's lower corners.
+  hide-hands: true
+  # Keep the field of view steady against speed and slowness while the menu is open.
+  level-fov: true
+
+input:
+  # Movement keys (map panning) repeat after this many ticks held, then every few ticks.
+  key-repeat-delay: 6
+  key-repeat-every: 3
+  click-cooldown: 3
+
+world:
+  # Hold other players' chat until the menu closes, so it does not scroll over the panel.
+  defer-chat: true
+  # Only open while standing on something (or flying in creative).
+  require-ground: true
+  # Refuse to open this many seconds after taking damage.
+  combat-seconds: 5
+
+# What happens when something interrupts an open menu.
+# Reactions: close, suspend (pause until resumed), resume, remask (hide effects again), ignore.
+interruptions:
+  inventory-open: suspend
+  inventory-close: resume
+  damage: close
+  teleport: close
+  world-change: close
+  death: close
+  gamemode: close
+  seat-lost: close
+  effect-change: remask
+
+# Sound per event. Use an empty string to mute one.
+sounds:
+  click: { sound: "minecraft:ui.button.click", volume: 0.35, pitch: 1.3 }
+  hover: { sound: "minecraft:block.note_block.hat", volume: 0.12, pitch: 1.9 }
+  error: { sound: "minecraft:block.note_block.bass", volume: 0.4, pitch: 0.8 }
+  open: { sound: "minecraft:item.book.page_turn", volume: 0.6, pitch: 1.0 }
+  close: { sound: "minecraft:item.book.put", volume: 0.5, pitch: 1.1 }
+  back: { sound: "minecraft:item.book.page_turn", volume: 0.4, pitch: 1.4 }
+
+# Colours as #RRGGBB or #AARRGGBB. Every token is listed in docs/UI.md; unlisted ones keep
+# their defaults. Examples:
+theme:
+  accent: "#E9BE72"
+  panel: "#F01A2025"
+
+# Only change these for resource packs that alter the default font or item models.
+calibration:
+  text-pixel: 0.025
+  space-advance: 4
+  item-unit: 0.5
+  item-flip: false
+  layer-depth: 0.06
+  text-shift: 1.0
+  item-depth: 0.08

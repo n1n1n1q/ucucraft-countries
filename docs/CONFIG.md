@@ -334,22 +334,16 @@ dynmap:
 ```yaml
 menu:
   map:
-    default-size: 9
-    min-size: 5
-    max-size: 15
-  sprites:
-    map-own: "block/lime_concrete"
-    # ...
+    pan-range: 12
 ```
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `menu.map.default-size` | `9` | Land office map width in chunks when first opened. Even numbers round up; sizes are clamped to 3–21. |
-| `menu.map.min-size` / `max-size` | `5` / `15` | Range the `−` / `+` buttons move through. Keep `max-size` at most `2 × claim.remote-radius + 1` so every cell can be clicked. |
-| `menu.sprites.<name>` | see `config.yml` | Block-atlas textures drawn inline in menu text. `map-*` colour the land office map and its legend; the rest are button icons. Unknown names in a resource pack show a missing-texture square, so change them here. |
+| `menu.map.pan-range` | `12` | How far the land map scrolls from the player, in chunks (0–64). Claims still need `claim.remote-radius`. |
 
-Menu wording lives in `lang/<language>.yml` under `menu-*`. Strings accept MiniMessage, including
-`<sprite:block/stone>` and `<head:Name>` for inline textures.
+The look and behaviour of the menus (panel size, distance, controls, interruption rules,
+sounds, colours) live in `ui.yml`. Their text lives under the `ui-*` keys of
+`lang/<language>.yml`. Both are described in [UI.md](UI.md).
 
 ## Storage files
 

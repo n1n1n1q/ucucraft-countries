@@ -152,32 +152,11 @@ dynmap:
     line-opacity: 0.8
     fill-opacity: 0.35
 
-# The /country menus. Sprites are textures from the block atlas (block/<name>), drawn inline in
-# menu text; swap any that a resource pack changes. Unlisted ones use the defaults shown.
+# The /country menus. Their look, size and controls live in ui.yml.
 menu:
   map:
-    # Land office map width in chunks (odd numbers; the player stands in the middle).
-    default-size: 9
-    min-size: 5
-    max-size: 15
-  sprites:
-    map-own: "block/lime_concrete"
-    map-claimable: "block/lime_stained_glass"
-    map-ally: "block/light_blue_concrete"
-    map-enemy: "block/red_concrete"
-    map-foreign: "block/orange_concrete"
-    map-wild: "block/sandstone_top"
-    map-closed: "block/bedrock"
-    registry: "block/bookshelf"
-    search: "item/spyglass"
-    sort: "item/comparator"
-    clear: "item/barrier"
-    my-country: "block/lodestone_top"
-    land: "block/cartography_table_top"
-    treasury: "block/barrel_top"
-    embassy: "block/lectern_top"
-    progress: "block/enchanting_table_top"
-    path: "block/crafting_table_front"
+    # How far the land map may be scrolled away from the player, in chunks.
+    pan-range: 12
 
 # BlockShips recipe and operation gates, keyed by the vendor's item or vessel ID.
 # Use IDs from eras.yml. Unlisted IDs are unrestricted. Unknown era IDs lock that entry.

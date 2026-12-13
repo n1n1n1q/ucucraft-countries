@@ -1,12 +1,14 @@
 package com.ucucraft.countries.menu;
 
-import java.util.ArrayList;
+import java.io.File;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.Function;
 
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -15,50 +17,78 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import com.ucucraft.countries.Services;
 import com.ucucraft.countries.command.CountryCommand;
 import com.ucucraft.countries.config.Feedback;
-import com.ucucraft.countries.manager.InviteManager.Invite;
+import com.ucucraft.countries.menu.screen.CountriesScreen;
+import com.ucucraft.countries.menu.screen.HallScreen;
+import com.ucucraft.countries.menu.screen.LandScreen;
+import com.ucucraft.countries.menu.view.MenuContext;
+import com.ucucraft.countries.menu.view.MenuData;
 import com.ucucraft.countries.model.Country;
+import com.ucucraft.ui.paper.PaperUi;
+import com.ucucraft.ui.paper.UiConfigLoader;
+import com.ucucraft.ui.session.Kit;
+import com.ucucraft.ui.session.Screen;
+import com.ucucraft.ui.session.UiConfig;
+import com.ucucraft.ui.session.UiSession;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import net.kyori.adventure.text.Component;
 
 /**
- * The Charter Hall: every country screen starts here. Actions run the same subcommands as
- * chat, and whatever they would print is shown on the next screen instead.
+ * The Charter Hall: every country screen starts here. Menus float in front of the player (see
+ * com.ucucraft.ui); actions run the same subcommands as chat, and whatever they would print
+ * shows up as a toast on the panel. The treasury stays a chest, since it holds real items.
  */
 public final class Menus implements Listener {
 
-    /** Per-player view state that survives moving between screens. */
+    /** Per-player state of the chest screens. */
     static final class Session {
-        int mapSize;
-        int registryPage;
         int treasuryPage = 1;
-        String registryQuery = "";
-        RegistryMenu.Sort registrySort = RegistryMenu.Sort.CITIZENS;
     }
 
     final Services services;
     final Ui ui;
     private final CountryCommand commands;
     private final Map<UUID, Session> sessions = new HashMap<>();
+    private final MenuData data;
+    private final MenuContext.Lang lang;
+    private final MenuContext.Actions actions;
+    private final PaperUi paper;
 
-    final CountryMenu country;
-    final RegistryMenu registry;
-    final LandMenu land;
     final TreasuryMenu treasury;
-    final EmbassyMenu embassy;
-    final ProgressMenu progress;
 
     public Menus(Services services, CountryCommand commands) {
         this.services = services;
         this.commands = commands;
         this.ui = new Ui(services);
-        this.country = new CountryMenu(this);
-        this.registry = new RegistryMenu(this);
-        this.land = new LandMenu(this);
+        this.data = new LiveMenuData(services);
+        this.lang = new MenuContext.Lang() {
+            @Override
+            public Component t(String key, String... placeholders) {
+                return services.messages.component(key, placeholders);
+            }
+
+            @Override
+            public String raw(String key, String... placeholders) {
+                return services.messages.text(key, placeholders);
+            }
+        };
+        this.actions = new MenuContext.Actions() {
+            @Override
+            public List<Component> run(UUID viewer, String... args) {
+                Player player = Bukkit.getPlayer(viewer);
+                return player == null ? List.of() : Menus.this.run(player, args);
+            }
+
+            @Override
+            public void openTreasury(UUID viewer) {
+                Player player = Bukkit.getPlayer(viewer);
+                if (player != null) {
+                    treasury.open(player, session(player).treasuryPage, List.of());
+                }
+            }
+        };
         this.treasury = new TreasuryMenu(this);
-        this.embassy = new EmbassyMenu(this);
-        this.progress = new ProgressMenu(this);
+        this.paper = new PaperUi(services.plugin, loadConfig());
+        applyTexts();
         services.plugin.getServer().getPluginManager().registerEvents(this, services.plugin);
         services.plugin.getServer().getPluginManager().registerEvents(new ChestMenu.Clicks(services.plugin), services.plugin);
     }
@@ -66,15 +96,15 @@ public final class Menus implements Listener {
     // ---- entry points used by commands ----
 
     public void hub(Player player) {
-        hub(player, List.of());
+        open(player, null);
     }
 
     public void registry(Player player) {
-        registry.open(player);
+        open(player, CountriesScreen::new);
     }
 
     public void land(Player player) {
-        land.open(player, List.of());
+        open(player, LandScreen::new);
     }
 
     public void treasury(Player player) {
@@ -85,6 +115,51 @@ public final class Menus implements Listener {
         treasury.open(player, page, List.of());
     }
 
+    /** The menu framework, for the self test and admin tools. */
+    public PaperUi paper() {
+        return paper;
+    }
+
+    public MenuData data() {
+        return data;
+    }
+
+    /** A context for this viewer, as the screens get it. */
+    public MenuContext context(UUID viewer) {
+        return new MenuContext(viewer, data, actions, lang, new Kit(paper.config().theme()), HallScreen::new);
+    }
+
+    /** Runs the menu self test; live also puts the sender's own menu through its paces. */
+    public void selfTest(org.bukkit.command.CommandSender sender, boolean live) {
+        new MenuSelfTest(this, sender).run(live);
+    }
+
+    /** Rereads ui.yml; menus opened from now on use it. */
+    public void reload() {
+        paper.reload(loadConfig());
+        applyTexts();
+    }
+
+    public void shutdown() {
+        paper.shutdown();
+    }
+
+    /** Opens the hall, then the given screen on top of it so going back leads to the hall. */
+    private void open(Player player, Function<MenuContext, Screen> then) {
+        MenuContext context = context(player.getUniqueId());
+        PaperUi.OpenResult result = paper.open(player, new HallScreen(context), texts());
+        if (!result.opened()) {
+            services.messages.send(player, "ui-open-" + result.name().toLowerCase().replace('_', '-'));
+            return;
+        }
+        if (then != null) {
+            UiSession session = paper.session(player);
+            if (session != null) {
+                session.push(then.apply(context));
+            }
+        }
+    }
+
     // ---- shared plumbing ----
 
     /** Runs /country with these arguments and returns what it would have said in chat. */
@@ -93,15 +168,28 @@ public final class Menus implements Listener {
     }
 
     Session session(Player player) {
-        return sessions.computeIfAbsent(player.getUniqueId(), id -> {
-            Session session = new Session();
-            session.mapSize = services.config.menuMapSize();
-            return session;
-        });
+        return sessions.computeIfAbsent(player.getUniqueId(), id -> new Session());
     }
 
     Country countryOf(Player player) {
         return services.countries.getByPlayer(player.getUniqueId());
+    }
+
+    /**
+     * Leaves a chest screen for the hall. When the floating menu waits behind the chest, closing
+     * the chest brings it back; otherwise the hall opens.
+     */
+    void hub(Player player, List<Component> feedback) {
+        UiSession open = paper.session(player);
+        if (open != null && open.isOpen()) {
+            player.closeInventory();
+        } else {
+            open(player, null);
+            open = paper.session(player);
+        }
+        if (open != null && !feedback.isEmpty()) {
+            open.toast(feedback);
+        }
     }
 
     @EventHandler
@@ -109,136 +197,21 @@ public final class Menus implements Listener {
         sessions.remove(event.getPlayer().getUniqueId());
     }
 
-    // ---- the hall ----
-
-    void hub(Player player, List<Component> feedback) {
-        Country own = countryOf(player);
-        List<DialogBody> body = new ArrayList<>();
-        Ui.feedback(body, feedback);
-        List<ActionButton> buttons = new ArrayList<>();
-        buttons.add(ui.button(ui.iconLabel("registry", "block/bookshelf", ui.t("menu-hub-registry")),
-                ui.t("menu-hub-registry-tip"), Ui.WIDE, this::registry));
-        if (own == null) {
-            body.addFirst(Ui.card(Ui.flag(null), ui.t("menu-hub-stateless")));
-            buttons.add(ui.button(ui.iconLabel("found", "block/smithing_table_front", ui.t("menu-hub-found")),
-                    ui.t("menu-hub-found-tip"), Ui.WIDE, p -> found(p, "", List.of())));
-            List<Invite> invites = services.invites.pending(player.getUniqueId());
-            if (!invites.isEmpty()) {
-                buttons.add(ui.button(ui.iconLabel("invitations", "block/note_block",
-                                ui.t("menu-hub-invitations", "count", String.valueOf(invites.size()))),
-                        ui.t("menu-hub-invitations-tip"), Ui.WIDE, p -> invitations(p, List.of())));
-            }
-        } else {
-            body.addFirst(Ui.card(Ui.flag(own), ui.t("menu-hub-citizen",
-                    "country", own.getName(),
-                    "rank", services.ranks.of(own, player.getUniqueId()).display(),
-                    "era", eraName(own),
-                    "members", String.valueOf(own.getMembers().size()),
-                    "chunks", String.valueOf(services.claims.count(own.getId())),
-                    "limit", limitText(own))));
-            buttons.add(ui.button(ui.iconLabel("my-country", "block/lodestone_top", ui.t("menu-hub-country")),
-                    ui.t("menu-hub-country-tip"), Ui.WIDE, p -> country.overview(p, List.of())));
-            buttons.add(ui.button(ui.iconLabel("land", "block/cartography_table_top", ui.t("menu-hub-land")),
-                    ui.t("menu-hub-land-tip"), Ui.WIDE, this::land));
-            buttons.add(ui.button(ui.iconLabel("treasury", "block/barrel_top", ui.t("menu-hub-treasury")),
-                    ui.t("menu-hub-treasury-tip"), Ui.WIDE, this::treasury));
-            int offers = services.diplomacy.pending(own.getId()).size();
-            buttons.add(ui.button(ui.iconLabel("embassy", "block/lectern_top", offers > 0
-                            ? ui.t("menu-hub-embassy-offers", "count", String.valueOf(offers))
-                            : ui.t("menu-hub-embassy")),
-                    ui.t("menu-hub-embassy-tip"), Ui.WIDE, p -> embassy.open(p, List.of())));
-            buttons.add(ui.button(ui.iconLabel("progress", "block/enchanting_table_top", ui.t("menu-hub-progress")),
-                    ui.t("menu-hub-progress-tip"), Ui.WIDE, p -> progress.era(p, List.of(), q -> hub(q, List.of()))));
+    private UiConfig loadConfig() {
+        File file = new File(services.plugin.getDataFolder(), "ui.yml");
+        if (!file.exists()) {
+            services.plugin.saveResource("ui.yml", false);
         }
-        ui.show(player, ui.t("menu-hub-title"), body, List.of(), buttons, ui.close(), 2);
+        return UiConfigLoader.load(YamlConfiguration.loadConfiguration(file), services.plugin.getLogger());
     }
 
-    /** Back button that returns to the hall. */
-    ActionButton backToHall() {
-        return ui.button(ui.t("menu-back-hall"), null, Ui.WIDE, p -> hub(p, List.of()));
+    private void applyTexts() {
+        paper.texts(new PaperUi.PromptTexts(lang.t("ui-prompt-confirm"), lang.t("ui-prompt-cancel")));
     }
 
-    ActionButton back(Component label, Consumer<Player> target) {
-        return ui.button(label, null, Ui.WIDE, target);
-    }
-
-    void found(Player player, String typed, List<Component> feedback) {
-        List<DialogBody> body = new ArrayList<>();
-        body.add(Ui.card(Ui.flag(null), ui.t("menu-found-body",
-                "min", String.valueOf(services.config.nameMinLength()),
-                "max", String.valueOf(services.config.nameMaxLength()))));
-        Ui.feedback(body, feedback);
-        List<ActionButton> buttons = List.of(ui.button(ui.t("menu-found-confirm"), ui.t("menu-found-confirm-tip"), Ui.WIDE,
-                (p, response) -> {
-                    String name = Ui.input(response, "name");
-                    List<Component> result = name.isEmpty() ? List.of(ui.t("menu-name-empty")) : run(p, "create", name);
-                    if (countryOf(p) != null) {
-                        country.overview(p, result);
-                    } else {
-                        found(p, name, result);
-                    }
-                }));
-        ui.show(player, ui.t("menu-found-title"), body,
-                List.of(Ui.textInput("name", ui.t("menu-found-input"), typed, services.config.nameMaxLength())),
-                buttons, backToHall(), 1);
-    }
-
-    void invitations(Player player, List<Component> feedback) {
-        List<DialogBody> body = new ArrayList<>();
-        body.add(Ui.text(ui.t("menu-invitations-body")));
-        Ui.feedback(body, feedback);
-        List<ActionButton> buttons = new ArrayList<>();
-        for (Invite invite : services.invites.pending(player.getUniqueId())) {
-            Country inviting = services.countries.getByName(invite.getCountryName());
-            if (inviting == null) {
-                continue;
-            }
-            buttons.add(ui.button(
-                    ui.t("menu-invitation-join", "country", inviting.getName()),
-                    ui.t("menu-invitation-join-tip", "player", invite.getInviterName()), Ui.WIDE,
-                    p -> {
-                        List<Component> result = run(p, "accept", invite.getInviterName());
-                        if (countryOf(p) != null) {
-                            country.overview(p, result);
-                        } else {
-                            invitations(p, result);
-                        }
-                    }));
-            buttons.add(ui.button(ui.t("menu-invitation-view"), null, Ui.WIDE,
-                    p -> country.overview(p, inviting, List.of(), q -> invitations(q, List.of()))));
-        }
-        if (buttons.isEmpty()) {
-            body.add(Ui.text(ui.t("menu-invitations-none")));
-        }
-        ui.show(player, ui.t("menu-invitations-title"), body, List.of(), buttons, backToHall(), 2);
-    }
-
-    /** Result screen with a single way back, for actions started from a chest menu. */
-    void notice(Player player, Component title, List<Component> feedback, Consumer<Player> back) {
-        List<DialogBody> body = new ArrayList<>();
-        Ui.feedback(body, feedback);
-        ui.show(player, title, body, List.of(), List.of(), ui.button(ui.t("menu-back"), null, Ui.WIDE, back), 1);
-    }
-
-    // ---- formatting shared by screens ----
-
-    String eraName(Country country) {
-        var era = services.eras.eraOf(country);
-        return era == null ? services.messages.text("none") : era.getDisplay();
-    }
-
-    String limitText(Country country) {
-        int limit = services.claims.limit(country);
-        return limit == Integer.MAX_VALUE ? services.messages.text("claim-unlimited") : String.valueOf(limit);
-    }
-
-    /** Era icon and name, for inline use. */
-    Component eraBadge(Country country) {
-        var era = services.eras.eraOf(country);
-        if (era == null) {
-            return ui.t("none");
-        }
-        return Component.text().append(Ui.spritePath(era.getSprite())).append(Component.text(" "))
-                .append(ui.mm(era.getDisplay())).build();
+    private UiSession.Texts texts() {
+        return new UiSession.Texts(lang.t("ui-chrome-back"), lang.t("ui-chrome-close"), lang.t("ui-chrome-cancel"),
+                lang.t("ui-chrome-hints"), lang.t("ui-chrome-suspended"), lang.t("ui-chrome-modal"),
+                lang.t("ui-chrome-separator"));
     }
 }
