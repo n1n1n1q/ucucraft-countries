@@ -205,15 +205,15 @@ java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain 
 ## Charter Hall menus
 
 `/country` opens the Charter Hall on your screen, over the world. Move the mouse to point at a
-button and click it, sneak to go back, and press F to close. Players who decline the small
-overlay pack offered on joining get the same panel floating in front of them instead. Screens: the hall, the list of countries,
+button and click it, sneak to go back, and press F to close. Menus need the small resource pack
+offered on joining; players who declined it are offered it again when they open one. Screens: the hall, the list of countries,
 each country's record and citizens, a scrollable land map for claiming, diplomacy, era progress
 and paths. Buttons run the same checks as the chat commands, and what a command would have said
 shows in the panel's status bar. The treasury is an ordinary chest showing the vault's real
 slots. The menu waits behind it while it is open.
 
-The overlay pack is served by the plugin on TCP port 8103, which must be open to players. No
-datapack is needed. Controls, what happens when an inventory, a dialog,
+The plugin serves that pack on the game port, so no other port has to be open. No datapack is
+needed. Controls, what happens when an inventory, a dialog,
 chat or a potion effect interrupts the menu, how to customise it, and how it is tested are
 described in [UI.md](UI.md).
 

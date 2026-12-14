@@ -5,6 +5,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -28,8 +29,8 @@ import net.kyori.adventure.text.Component;
 
 /**
  * Offers the overlay pack to every player who joins, alongside whatever packs other plugins send,
- * and remembers who loaded it. Menus are drawn on the screen for those players and in the world
- * for everyone else, so declining the pack or failing to download it only changes how menus look.
+ * and remembers who loaded it. Menus open only for players who loaded it; the others are told
+ * why and offered the pack again when they try.
  */
 final class OverlayPacks implements Listener {
 
@@ -40,7 +41,9 @@ final class OverlayPacks implements Listener {
     private final Overlay overlay;
     private final OverlayPack pack;
     private final Map<UUID, PlayerResourcePackStatusEvent.Status> status = new ConcurrentHashMap<>();
+    private final Set<UUID> sent = ConcurrentHashMap.newKeySet();
     private PackServer server;
+    private GamePortPacks gamePort;
 
     private final PaperUi ui;
 
@@ -53,13 +56,21 @@ final class OverlayPacks implements Listener {
         if (!settings.enabled()) {
             return;
         }
-        if (settings.url().isBlank()) {
+        if (settings.url().isBlank() && settings.port() == OverlaySettings.GAME_PORT) {
+            try {
+                gamePort = GamePortPacks.install(plugin, () -> pack);
+                plugin.getLogger().info("Serving the menu overlay pack on the game port.");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                plugin.getLogger().log(Level.WARNING, "Could not serve the menu overlay pack on the game port;"
+                        + " menus will not open. Set overlay.pack.port or overlay.pack.url in ui.yml.", e);
+            }
+        } else if (settings.url().isBlank()) {
             try {
                 server = new PackServer(settings.bind(), settings.port(), () -> pack, plugin.getLogger());
                 plugin.getLogger().info("Serving the menu overlay pack on port " + server.port() + ".");
             } catch (IOException e) {
                 plugin.getLogger().log(Level.WARNING, "Could not serve the menu overlay pack on port " + settings.port()
-                        + "; menus stay in the world. Set overlay.pack.url or another port in ui.yml.", e);
+                        + "; menus will not open. Set overlay.pack.url or another port in ui.yml.", e);
             }
         }
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
@@ -82,11 +93,21 @@ final class OverlayPacks implements Listener {
 
     /** Whether the pack is offered at all: enabled, with somewhere to download it from. */
     boolean offered() {
-        return settings.enabled() && (!settings.url().isBlank() || server != null);
+        return settings.enabled() && (!settings.url().isBlank() || server != null || gamePort != null);
     }
 
-    PackServer server() {
-        return server;
+    /** Where the pack comes from, for admins. */
+    String source() {
+        if (!settings.url().isBlank()) {
+            return "from " + settings.url();
+        }
+        if (gamePort != null) {
+            return "served on the game port (" + gamePort.served() + " downloads)";
+        }
+        if (server != null) {
+            return "served on port " + server.port() + " (" + server.served() + " downloads)";
+        }
+        return "not served";
     }
 
     /** Whether this player's client has the overlay pack loaded right now. */
@@ -103,10 +124,10 @@ final class OverlayPacks implements Listener {
         String base;
         if (!settings.url().isBlank()) {
             base = settings.url();
-        } else if (server != null) {
+        } else if (server != null || gamePort != null) {
+            InetSocketAddress joined = player.getVirtualHost();
             String host = settings.host();
             if (host.isBlank()) {
-                InetSocketAddress joined = player.getVirtualHost();
                 host = joined == null ? "" : joined.getHostString();
             }
             if (host.isBlank()) {
@@ -118,17 +139,27 @@ final class OverlayPacks implements Listener {
             if (host.indexOf(':') >= 0 && !host.startsWith("[")) {
                 host = "[" + host + "]";
             }
-            base = "http://" + host + ":" + server.port() + PackServer.PATH;
+            int port = server != null ? server.port()
+                    : joined != null && joined.getPort() > 0 ? joined.getPort() : plugin.getServer().getPort();
+            base = "http://" + host + ":" + port + PackServer.PATH;
         } else {
             return null;
         }
         return base + (base.contains("?") ? "&" : "?") + "v=" + pack.sha1();
     }
 
+    /** Sends the pack unless it was already sent since the player joined and no answer came yet. */
+    void sendOnce(Player player) {
+        if (!sent.contains(player.getUniqueId())) {
+            send(player);
+        }
+    }
+
     void send(Player player) {
         if (!offered()) {
             return;
         }
+        sent.add(player.getUniqueId());
         String url = url(player);
         if (url == null) {
             plugin.getLogger().warning("No address to offer the menu overlay pack to " + player.getName()
@@ -151,6 +182,7 @@ final class OverlayPacks implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         status.remove(event.getPlayer().getUniqueId());
+        sent.remove(event.getPlayer().getUniqueId());
         send(event.getPlayer());
     }
 
@@ -165,9 +197,14 @@ final class OverlayPacks implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         status.remove(event.getPlayer().getUniqueId());
+        sent.remove(event.getPlayer().getUniqueId());
     }
 
     void close() {
+        if (gamePort != null) {
+            gamePort.close();
+            gamePort = null;
+        }
         if (server != null) {
             server.close();
             server = null;

@@ -7,11 +7,13 @@ import org.bukkit.configuration.ConfigurationSection;
  * from these values and the server's pointer maths must match what players loaded, so a change
  * needs a restart.
  *
- * @param enabled  offer the overlay pack and draw menus on the screen for players who load it
+ * @param enabled  draw menus on the screen through the overlay pack; menus open only for players
+ *                 who loaded it. Off draws them in the world instead, for every player
  * @param url      where players download the pack from; blank serves it from this server
  * @param host     host name or address in the served pack's address; blank uses the one the player joined with
- * @param bind     address the pack server listens on; blank is every address
- * @param port     TCP port the pack server listens on, which must be open to players
+ * @param bind     address the separate pack server listens on; blank is every address
+ * @param port     0 serves the pack on the game port itself; another number starts a separate
+ *                 pack server on that TCP port, which must be open to players
  * @param reachDeg degrees the view turns to move the cursor from the panel's centre to its top edge
  * @param hideHud  hide the crosshair and hotbar while a menu is open (moves the seat by under 1/32 block)
  * @param prompt   text of the client's download prompt
@@ -19,9 +21,12 @@ import org.bukkit.configuration.ConfigurationSection;
 public record OverlaySettings(boolean enabled, String url, String host, String bind, int port, double reachDeg,
                               boolean hideHud, String prompt) {
 
+    /** The port value that means the game port. */
+    public static final int GAME_PORT = 0;
+
     public static OverlaySettings defaults() {
-        return new OverlaySettings(true, "", "", "", 8103, 14, true,
-                "Countries menus: draws them on your screen instead of in the world.");
+        return new OverlaySettings(true, "", "", "", GAME_PORT, 14, true,
+                "Countries menus: draws them on your screen.");
     }
 
     public OverlaySettings withEnabled(boolean on) {

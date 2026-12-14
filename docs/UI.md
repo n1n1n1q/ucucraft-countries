@@ -1,10 +1,9 @@
 # Menus
 
-`/country` opens the Charter Hall. Players who loaded the small overlay pack the server offers
-when they join see it fixed on their screen, over the world, with a cursor that follows the
-mouse. Everyone else sees the same panel floating in front of them in the world. Both are built
-from display entities that only that player can see; no datapack or client mod is needed. The
-treasury is still an ordinary chest, because it holds real items.
+`/country` opens the Charter Hall, fixed on the player's screen over the world, with a cursor
+that follows the mouse. It is built from display entities that only that player can see and
+placed on the screen by a small resource pack the server offers when they join; no datapack or
+client mod is needed. The treasury is still an ordinary chest, because it holds real items.
 
 ## Screen overlay
 
@@ -26,12 +25,19 @@ shader. Nothing else in the game changes: other text, items and the HUD draw as 
   fraction no standing player has.
 - Third person is held at the eye (`camera_distance` set to 0) while the menu is open.
 
-The pack is served by the plugin itself on `overlay.pack.port` (8103). Open that TCP port to
-players, or upload the pack elsewhere and set `overlay.pack.url`. It is offered with any other
-plugin's packs, not instead of them, and players may decline it. Then, or when it fails to
-download, menus float in the world as before. Losing the pack while a menu is open closes the
-menu. `/countryadmin uitest` prints the pack's hash, where it is served from, and the sender's
-status.
+The plugin serves the pack on the game port itself, at the address each player joined with,
+so no other port has to be open. `PackSniffer` sits first on every new connection: a Minecraft
+client's first two bytes are a packet length and packet id 0, so a connection starting `GE` or
+`HE` can only be a web request. It gets the pack (or 404) and is closed, and every other
+connection passes on untouched. Set `overlay.pack.port` to a number to serve it on a separate
+port instead, or upload the pack elsewhere and set `overlay.pack.url`.
+
+The pack is offered with any other plugin's packs, not instead of them. Menus open only once it
+is loaded. A player still downloading it is asked to wait a moment; one who declined it, or
+whose download failed, is told so and offered it again. Losing the pack while a menu is open
+closes the menu. Only with `overlay.enabled: false` do menus open in the world, floating in
+front of the player, for everyone. `/countryadmin uitest` prints the pack's hash, where it is
+served from, and the sender's status.
 
 The pack targets resource pack format 104 (26.4). Another pack that replaces `core/text.vsh`,
 `core/item.vsh` or `core/position_tex_color` and loads above it turns the overlay off for that
@@ -43,7 +49,7 @@ player: menus are then invisible, so leave such packs below this one or disable
 
 | Input | Effect |
 | --- | --- |
-| Mouse | Moves the cursor (the diamond on the screen overlay, the crosshair on the floating panel). The thing under it lights up and the status bar shows what it does. |
+| Mouse | Moves the cursor (the diamond; the crosshair when menus are in the world). The thing under it lights up and the status bar shows what it does. |
 | Left or right click | Presses the highlighted button. |
 | Scroll wheel | Scrolls the list under the cursor, or the screen itself. The hotbar does not change. |
 | W A S D | Moves the land map. Held keys repeat. |
@@ -180,8 +186,11 @@ apart. Change the `calibration:` values in that case, then confirm the result wi
 - **OverlayPackTest**: the pack's files and stable hash. With `glslangValidator` installed, it
   compiles every shader in every variant the game uses, against stand-in includes and, when a
   26.4 client jar is on the machine, against the client's own.
-- **PackServerTest**: the pack server serves the pack and nothing else, and connections that
-  send nothing or too much cannot block downloads.
+- **PackServerTest**: the separate pack server serves the pack and nothing else, and
+  connections that send nothing or too much cannot block downloads.
+- **PackSnifferTest**: on the game port, web requests get the pack (also when they arrive in
+  pieces) and are closed, while game handshakes, including ones whose first byte looks like
+  `G` or `H`, and legacy pings reach the game byte for byte.
 - **UiSessionTest**: inventory pause and resume, dialogs (also with an inventory opened during
   them), confirmations blocking the screen behind, effect remasking, closing on damage,
   teleport, death and every other close reason, click cooldown and disabled buttons. A fuzzer

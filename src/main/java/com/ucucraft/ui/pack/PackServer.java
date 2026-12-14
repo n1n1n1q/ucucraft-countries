@@ -33,7 +33,6 @@ public final class PackServer implements AutoCloseable {
     static final int QUEUE = 64;
     static final int PER_ADDRESS = 4;
     static final int TIMEOUT_MS = 10_000;
-    private static final int MAX_HEAD = 8 * 1024;
 
     private final ServerSocket socket;
     private final ThreadPoolExecutor workers;
@@ -139,32 +138,11 @@ public final class PackServer implements AutoCloseable {
         try {
             client.setSoTimeout(TIMEOUT_MS);
             String line = requestLine(client.getInputStream());
+            PackHttp.Answer answer = PackHttp.answer(line, pack.get());
             OutputStream out = client.getOutputStream();
-            if (line == null) {
-                respond(out, 400, "Bad Request", null, false);
-                return;
-            }
-            String[] parts = line.split(" ");
-            if (parts.length < 2) {
-                respond(out, 400, "Bad Request", null, false);
-                return;
-            }
-            boolean head = parts[0].equals("HEAD");
-            if (!head && !parts[0].equals("GET")) {
-                respond(out, 405, "Method Not Allowed", null, false);
-                return;
-            }
-            String path = parts[1];
-            int query = path.indexOf('?');
-            if (query >= 0) {
-                path = path.substring(0, query);
-            }
-            if (!path.equals(PATH)) {
-                respond(out, 404, "Not Found", null, false);
-                return;
-            }
-            respond(out, 200, "OK", pack.get(), head);
-            if (!head) {
+            out.write(answer.bytes());
+            out.flush();
+            if (answer.download()) {
                 served.incrementAndGet();
             }
         } catch (SocketTimeoutException e) {
@@ -176,9 +154,9 @@ public final class PackServer implements AutoCloseable {
 
     /** The first line of the request, after reading the whole head, or null when it is too long or cut off. */
     private static String requestLine(InputStream in) throws IOException {
-        byte[] head = new byte[MAX_HEAD];
+        byte[] head = new byte[PackHttp.MAX_HEAD];
         int length = 0;
-        while (length < MAX_HEAD) {
+        while (length < PackHttp.MAX_HEAD) {
             int b = in.read();
             if (b < 0) {
                 return null;
@@ -186,27 +164,9 @@ public final class PackServer implements AutoCloseable {
             head[length++] = (byte) b;
             if (length >= 4 && head[length - 4] == '\r' && head[length - 3] == '\n'
                     && head[length - 2] == '\r' && head[length - 1] == '\n') {
-                String text = new String(head, 0, length, StandardCharsets.ISO_8859_1);
-                return text.substring(0, text.indexOf("\r\n"));
+                return PackHttp.requestLine(new String(head, 0, length, StandardCharsets.ISO_8859_1));
             }
         }
         return null;
-    }
-
-    private static void respond(OutputStream out, int code, String reason, OverlayPack pack, boolean headOnly)
-            throws IOException {
-        byte[] body = pack == null ? reason.getBytes(StandardCharsets.US_ASCII) : pack.bytes();
-        String type = pack == null ? "text/plain" : "application/zip";
-        String headers = "HTTP/1.1 " + code + " " + reason + "\r\n"
-                + "Content-Type: " + type + "\r\n"
-                + "Content-Length: " + body.length + "\r\n"
-                + (pack == null ? "" : "ETag: \"" + pack.sha1() + "\"\r\n")
-                + "Cache-Control: no-cache\r\n"
-                + "Connection: close\r\n\r\n";
-        out.write(headers.getBytes(StandardCharsets.US_ASCII));
-        if (!headOnly) {
-            out.write(body);
-        }
-        out.flush();
     }
 }

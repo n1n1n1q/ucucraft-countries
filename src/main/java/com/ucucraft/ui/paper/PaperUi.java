@@ -14,6 +14,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -34,7 +35,15 @@ public final class PaperUi {
 
     /** Why a menu did or did not open. */
     public enum OpenResult {
-        OPENED, REPLACED, IN_VEHICLE, AIRBORNE, IN_WATER, ON_FIRE, IN_COMBAT, SLEEPING, SPECTATOR, DEAD, FAILED;
+        OPENED, REPLACED, IN_VEHICLE, AIRBORNE, IN_WATER, ON_FIRE, IN_COMBAT, SLEEPING, SPECTATOR, DEAD, FAILED,
+        /** The overlay pack is on its way to the player's client. */
+        PACK_LOADING,
+        /** The player declined the overlay pack; it was offered again. */
+        PACK_DECLINED,
+        /** The overlay pack failed to download or load; it was sent again. */
+        PACK_FAILED,
+        /** The server has no way to send the overlay pack (see the startup log). */
+        NO_PACK;
 
         public boolean opened() {
             return this == OPENED || this == REPLACED;
@@ -109,8 +118,7 @@ public final class PaperUi {
             return overlay.settings().enabled() ? "overlay enabled but no pack address (see ui.yml overlay.pack)"
                     : "overlay disabled";
         }
-        String where = overlay.server() != null ? "served on port " + overlay.server().port()
-                + " (" + overlay.server().served() + " downloads)" : "from " + overlay.settings().url();
+        String where = overlay.source();
         String state = player == null ? ""
                 : ", " + player.getName() + ": " + overlay.status(player) + " -> " + overlay.url(player);
         return "overlay pack " + overlay.pack().sha1().substring(0, 12) + " " + where + state;
@@ -150,7 +158,10 @@ public final class PaperUi {
             open.session.reset(root);
             return OpenResult.REPLACED;
         }
-        OpenResult blocked = check(player);
+        OpenResult blocked = packCheck(player);
+        if (blocked == null) {
+            blocked = check(player);
+        }
         if (blocked != null) {
             return blocked;
         }
@@ -168,6 +179,37 @@ public final class PaperUi {
             return OpenResult.FAILED;
         }
         return OpenResult.OPENED;
+    }
+
+    /**
+     * Menus are drawn only on the screen, so they wait for the overlay pack. A player who
+     * declined it or whose download failed is offered it again. Only with the overlay turned
+     * off in ui.yml do menus open in the world instead.
+     */
+    private OpenResult packCheck(Player player) {
+        if (!overlay.settings().enabled()) {
+            return null;
+        }
+        if (!overlay.offered()) {
+            return OpenResult.NO_PACK;
+        }
+        PlayerResourcePackStatusEvent.Status status = overlay.status(player);
+        if (status == null) {
+            overlay.sendOnce(player);
+            return OpenResult.PACK_LOADING;
+        }
+        return switch (status) {
+            case SUCCESSFULLY_LOADED -> null;
+            case ACCEPTED, DOWNLOADED -> OpenResult.PACK_LOADING;
+            case DECLINED -> {
+                overlay.send(player);
+                yield OpenResult.PACK_DECLINED;
+            }
+            default -> {
+                overlay.send(player);
+                yield OpenResult.PACK_FAILED;
+            }
+        };
     }
 
     private OpenResult check(Player player) {
