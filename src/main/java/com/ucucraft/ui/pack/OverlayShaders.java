@@ -14,6 +14,10 @@ import com.ucucraft.ui.session.Overlay;
  *       separate background shader). Overlay vertices are placed on the screen and skip the
  *       lightmap and fog.</li>
  *   <li>{@code item.vsh} draws item displays: menu icons.</li>
+ *   <li>{@code entity} and {@code item} (both halves) also leave out whatever is drawn within
+ *       {@link #HIDE_NEAR} blocks of the camera while a menu is open: the player's own arm,
+ *       held item and, in third person, body, which would otherwise sway with every move of
+ *       the cursor. They are cut per pixel, so a mob standing on the edge is cut cleanly.</li>
  *   <li>{@code position_tex_color} draws the HUD's sprites. While the camera carries the overlay
  *       flag it leaves out the crosshair and the hotbar, which would sit over the menu and
  *       confuse it with the cursor. The flag is a block fraction of the camera position no
@@ -25,6 +29,8 @@ public final class OverlayShaders {
     /** The camera's block fraction is a multiple of 1/16 plus this on every axis while a menu is open. */
     public static final double FLAG_FRACTION = 5.0 / 128;
     private static final double FLAG_TOLERANCE = 0.002;
+    /** Blocks from the camera within which entities and items are not drawn while a menu is open. */
+    public static final double HIDE_NEAR = 2.2;
 
     private OverlayShaders() {
     }
@@ -50,6 +56,36 @@ public final class OverlayShaders {
 
     private static String f(double v) {
         return String.format(Locale.ROOT, "%.6f", v);
+    }
+
+    /**
+     * cu_menu() and cu_near(pos): whether the camera carries the menu flag, and whether a world
+     * vertex is that close to it. Needs ProjMat, ModelViewMat and CameraOffset (globals).
+     */
+    static String nearFunction() {
+        return """
+
+                // ---- UCUCraft Countries: hide the player's own model behind an open menu ----
+                const float CU_HIDE_NEAR = @NEAR@;
+
+                float cu_flag(float v) {
+                    float f = fract(v);
+                    return abs(fract(f * 16.0) - @FRACTION@) < @TOLERANCE@ ? 1.0 : 0.0;
+                }
+
+                bool cu_menu() {
+                    vec3 cam = -CameraOffset;
+                    return cu_flag(cam.x) * cu_flag(cam.y) * cu_flag(cam.z) > 0.5;
+                }
+
+                // A perspective (world or hand) draw this close to the camera while a menu is open.
+                bool cu_near(vec3 pos) {
+                    return ProjMat[3][3] == 0.0 && length((ModelViewMat * vec4(pos, 1.0)).xyz) < CU_HIDE_NEAR && cu_menu();
+                }
+                """
+                .replace("@NEAR@", f(HIDE_NEAR))
+                .replace("@FRACTION@", f(FLAG_FRACTION * 16))
+                .replace("@TOLERANCE@", f(FLAG_TOLERANCE));
     }
 
     /** The overlay function both vertex shaders share; needs ProjMat and ModelViewMat. */
@@ -197,6 +233,7 @@ public final class OverlayShaders {
                 #include <minecraft:dynamictransforms.glsl>
                 #include <minecraft:projection.glsl>
                 #include <minecraft:sample_lightmap.glsl>
+                #include <minecraft:globals.glsl>
 
                 layout(location = 0) in vec3 Position;
                 layout(location = 1) in vec4 Color;
@@ -225,12 +262,14 @@ public final class OverlayShaders {
                 #ifdef GLINT
                 layout(location = 6) out vec2 texCoordGlint;
                 #endif
-                """ + overlayFunction(o) + """
+                layout(location = 7) out float cuHide;
+                """ + overlayFunction(o) + nearFunction() + """
 
                 void main() {
                     vec4 cuClip;
                     bool cu = cu_overlay(Position, cuClip);
                     gl_Position = cu ? cuClip : ProjMat * ModelViewMat * vec4(Position, 1.0);
+                    cuHide = !cu && cu_near(Position) ? 1.0 : 0.0;
 
                     #ifndef OIT_ALPHA_ONLY
                     sphericalVertexDistance = cu ? -1.0e6 : fog_spherical_distance(Position);
@@ -249,6 +288,302 @@ public final class OverlayShaders {
                     #else
                     texCoordGlint = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
                     #endif
+                    #endif
+                }
+                """;
+    }
+
+    /** The game's entity.vsh (every entity model, the first-person arm too), hiding what is near an open menu's camera. */
+    public static String entityVsh() {
+        return """
+                #version 330
+                #extension GL_ARB_separate_shader_objects : require
+
+                #if defined(PER_FACE_LIGHTING) || !defined(NO_CARDINAL_LIGHTING)
+                #include <minecraft:light.glsl>
+                #endif
+                #include <minecraft:fog.glsl>
+                #include <minecraft:dynamictransforms.glsl>
+                #include <minecraft:projection.glsl>
+                #include <minecraft:sample_lightmap.glsl>
+                #include <minecraft:globals.glsl>
+
+                layout(location = 0) in vec3 Position;
+                layout(location = 1) in vec4 Color;
+                layout(location = 2) in vec2 UV0;
+                layout(location = 3) in ivec2 UV1;
+                layout(location = 4) in ivec2 UV2;
+                layout(location = 5) in vec3 Normal;
+
+                #if !defined(NO_OVERLAY) && !defined(OIT_ALPHA_ONLY)
+                uniform sampler2D Sampler1;
+                #endif
+
+                #if !defined(EMISSIVE) && !defined(OIT_ALPHA_ONLY)
+                uniform sampler2D Sampler2;
+                #endif
+
+                layout(location = 0) out float sphericalVertexDistance;
+                layout(location = 1) out float cylindricalVertexDistance;
+
+                #ifdef PER_FACE_LIGHTING
+                layout(location = 2) out vec4 vertexPerFaceColorBack;
+                layout(location = 3) out vec4 vertexPerFaceColorFront;
+                #else
+                layout(location = 2) out vec4 vertexColor;
+                #endif
+
+                #ifndef EMISSIVE
+                layout(location = 4) out vec4 lightMapColor;
+                #endif
+
+                #ifndef NO_OVERLAY
+                layout(location = 5) out vec4 overlayColor;
+                #endif
+
+                layout(location = 6) out vec2 texCoord0;
+                #ifdef GLINT
+                layout(location = 7) out vec2 texCoordGlint;
+                #endif
+                layout(location = 8) out float cuHide;
+                """ + nearFunction() + """
+                void main() {
+                    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+                    cuHide = cu_near(Position) ? 1.0 : 0.0;
+
+                    sphericalVertexDistance = fog_spherical_distance(Position);
+                    cylindricalVertexDistance = fog_cylindrical_distance(Position);
+
+                #ifdef PER_FACE_LIGHTING
+                    vec2 light = minecraft_compute_light(Light0_Direction, Light1_Direction, Normal);
+                    vertexPerFaceColorBack = minecraft_mix_light_separate(-light, Color);
+                    vertexPerFaceColorFront = minecraft_mix_light_separate(light, Color);
+                #elif defined(NO_CARDINAL_LIGHTING)
+                    vertexColor = Color;
+                #else
+                    vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, Color);
+                #endif
+
+                #if !defined(EMISSIVE) && !defined(OIT_ALPHA_ONLY)
+                    lightMapColor = sample_lightmap(Sampler2, UV2);
+                #endif
+
+                #if !defined(NO_OVERLAY) && !defined(OIT_ALPHA_ONLY)
+                    overlayColor = texelFetch(Sampler1, UV1, 0);
+                #endif
+
+                    texCoord0 = UV0;
+
+                #ifdef APPLY_TEXTURE_MATRIX
+                    texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
+                #endif
+
+                #ifdef GLINT
+                    texCoordGlint = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
+                #endif
+                }
+                """;
+    }
+
+    /** The game's entity.fsh, dropping the pixels entityVsh marked hidden. */
+    public static String entityFsh() {
+        return """
+                #version 330
+                #extension GL_ARB_separate_shader_objects : require
+
+                #ifdef GLINT
+                #include <minecraft:globals.glsl>
+                #endif
+                #include <minecraft:fog.glsl>
+                #include <minecraft:dynamictransforms.glsl>
+                #include <minecraft:oit.glsl>
+
+                uniform sampler2D Sampler0;
+
+                #ifdef DISSOLVE
+                uniform sampler2D DissolveMaskSampler;
+                #endif
+
+                #ifdef GLINT
+                uniform sampler2D GlintSampler;
+                #endif
+
+                layout(location = 0) in float sphericalVertexDistance;
+                layout(location = 1) in float cylindricalVertexDistance;
+                #ifdef PER_FACE_LIGHTING
+                layout(location = 2) in vec4 vertexPerFaceColorBack;
+                layout(location = 3) in vec4 vertexPerFaceColorFront;
+                #else
+                layout(location = 2) in vec4 vertexColor;
+                #endif
+
+                #ifndef EMISSIVE
+                layout(location = 4) in vec4 lightMapColor;
+                #endif
+
+                #ifndef NO_OVERLAY
+                layout(location = 5) in vec4 overlayColor;
+                #endif
+
+                layout(location = 6) in vec2 texCoord0;
+                #ifdef GLINT
+                layout(location = 7) in vec2 texCoordGlint;
+                #endif
+                layout(location = 8) in float cuHide;
+
+                #ifndef OIT_ALPHA_ONLY
+                layout(location = 0) out vec4 fragColor;
+                #endif
+
+                vec4 calculateFinalColor(vec4 color) {
+                    #ifndef NO_OVERLAY
+                    color.rgb = mix(overlayColor.rgb, color.rgb, overlayColor.a);
+                    #endif
+
+                    #ifndef EMISSIVE
+                    color *= lightMapColor;
+                    #endif
+
+                    #ifdef GLINT
+                    vec4 glintColor = GlintAlpha * texture(GlintSampler, texCoordGlint);
+                    // Matches BlendFuntion.GLINT
+                    color.rgb += glintColor.rgb * glintColor.rgb;
+                    #endif
+
+                    color = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
+
+                    #ifdef OIT_ACCUMULATE
+                    color = sampleColorForAccumulation(color);
+                    #endif
+
+                    return color;
+                }
+
+                void main() {
+                    if (cuHide > 0.5) {
+                        discard;
+                    }
+                    vec4 color = texture(Sampler0, texCoord0);
+
+                    #ifdef OIT_ADDITIVE
+                    color.a = min(0.99, color.a);
+                    #endif
+
+                    #ifdef ALPHA_CUTOUT
+                    if (color.a < ALPHA_CUTOUT) {
+                        discard;
+                    }
+                    #endif
+
+                    #ifdef PER_FACE_LIGHTING
+                    vec4 faceVertexColor = gl_FrontFacing ? vertexPerFaceColorFront : vertexPerFaceColorBack;
+                    #else
+                    vec4 faceVertexColor = vertexColor;
+                    #endif
+
+                    #ifdef DISSOLVE
+                    if (faceVertexColor.a < texture(DissolveMaskSampler, texCoord0).a) {
+                        discard;
+                    }
+                    // The dissolve effect entirely replaces translucency
+                    faceVertexColor.a = 1.0;
+                    #endif
+
+                    color *= faceVertexColor * ColorModulator;
+
+                    #ifdef GLINT
+                    color.a = max(color.a, GlintAlpha);
+                    #endif
+
+                    #ifdef OIT_ALPHA_ONLY
+                    executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
+                    #else
+                    fragColor = calculateFinalColor(color);
+                    #endif
+                }
+                """;
+    }
+
+    /** The game's item.fsh, dropping the pixels itemVsh marked hidden. */
+    public static String itemFsh() {
+        return """
+                #version 330
+                #extension GL_ARB_separate_shader_objects : require
+
+                #ifdef GLINT
+                #include <minecraft:globals.glsl>
+                #endif
+                #include <minecraft:fog.glsl>
+                #include <minecraft:dynamictransforms.glsl>
+                #include <minecraft:oit.glsl>
+
+                uniform sampler2D Sampler0;
+
+                #ifdef GLINT
+                uniform sampler2D GlintSampler;
+                #endif
+
+                #ifndef OIT_ALPHA_ONLY
+                layout(location = 0) in float sphericalVertexDistance;
+                layout(location = 1) in float cylindricalVertexDistance;
+                #endif
+                layout(location = 2) in vec4 vertexColor;
+                #ifndef OIT_ALPHA_ONLY
+                layout(location = 3) in vec4 lightMapColor;
+                layout(location = 4) in vec4 overlayColor;
+                #endif
+                layout(location = 5) in vec2 texCoord0;
+                #ifdef GLINT
+                layout(location = 6) in vec2 texCoordGlint;
+                #endif
+                layout(location = 7) in float cuHide;
+
+                #ifndef OIT_ALPHA_ONLY
+                layout(location = 0) out vec4 fragColor;
+                #endif
+
+                #ifndef OIT_ALPHA_ONLY
+                vec4 calculateFinalColor(vec4 color) {
+                    color.rgb = mix(overlayColor.rgb, color.rgb, overlayColor.a);
+                    color *= lightMapColor;
+
+                    #ifdef GLINT
+                    vec4 glintColor = GlintAlpha * texture(GlintSampler, texCoordGlint);// Glint color modulator?
+                    // Matches BlendFuntion.GLINT
+                    color.rgb += glintColor.rgb * glintColor.rgb;
+                    #endif
+
+                    color = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
+
+                    #ifdef OIT_ACCUMULATE
+                    color = sampleColorForAccumulation(color);
+                    #endif
+
+                    return color;
+                }
+                #endif
+
+                void main() {
+                    if (cuHide > 0.5) {
+                        discard;
+                    }
+                    vec4 color = texture(Sampler0, texCoord0);
+                    #ifdef ALPHA_CUTOUT
+                    if (color.a < ALPHA_CUTOUT) {
+                        discard;
+                    }
+                    #endif
+
+                    color *= vertexColor * ColorModulator;
+
+                    #ifdef GLINT
+                    color.a = max(color.a, GlintAlpha);
+                    #endif
+
+                    #ifdef OIT_ALPHA_ONLY
+                    executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
+                    #else
+                    fragColor = calculateFinalColor(color);
                     #endif
                 }
                 """;

@@ -99,6 +99,9 @@ class OverlayPackTest {
                         float FogSkyEnd;
                         float FogCloudsEnd;
                     };
+                    vec4 apply_fog(vec4 c, float s, float y, float es, float ee, float rs, float re, vec4 f) {
+                        return vec4(mix(c.rgb, f.rgb, clamp((s - rs) / (re - rs), 0.0, 1.0) * f.a), c.a);
+                    }
                     float fog_spherical_distance(vec3 pos) { return length(pos); }
                     float fog_cylindrical_distance(vec3 pos) { return max(length(pos.xz), abs(pos.y)); }
                     """,
@@ -112,8 +115,22 @@ class OverlayPackTest {
                         vec3 Light0_Direction;
                         vec3 Light1_Direction;
                     };
+                    vec2 minecraft_compute_light(vec3 lightDir0, vec3 lightDir1, vec3 normal) {
+                        return vec2(dot(lightDir0, normal), dot(lightDir1, normal));
+                    }
+                    vec4 minecraft_mix_light_separate(vec2 light, vec4 color) {
+                        return vec4(color.rgb * min(1.0, (max(light.x, 0.0) + max(light.y, 0.0)) * 0.6 + 0.4), color.a);
+                    }
                     vec4 minecraft_mix_light(vec3 lightDir0, vec3 lightDir1, vec3 normal, vec4 color) {
-                        return color * min(1.0, max(0.0, dot(lightDir0, normal)) + max(0.0, dot(lightDir1, normal)) + 0.4);
+                        return minecraft_mix_light_separate(minecraft_compute_light(lightDir0, lightDir1, normal), color);
+                    }
+                    """,
+            "oit.glsl", """
+                    vec4 sampleColorForAccumulation(vec4 color) { return color; }
+                    void executeAlphaOnlyPhase(float deviceDepth, float alpha) {
+                        if (alpha < 0.01) {
+                            discard;
+                        }
                     }
                     """);
 
@@ -185,7 +202,7 @@ class OverlayPackTest {
                                 Map<String, String> includes, String kind) throws Exception {
         String tool = validator();
         assumeTrue(tool != null, "glslangValidator is not installed; shaders not compiled");
-        String suffix = defines.isEmpty() ? "plain" : String.join("_", defines);
+        String suffix = defines.isEmpty() ? "plain" : String.join("_", defines).replace(' ', '-');
         Path file = dir.resolve(name + "-" + kind + "-" + suffix + "." + stage);
         StringBuilder defined = new StringBuilder();
         defines.forEach(d -> defined.append("#define ").append(d).append('\n'));
@@ -209,8 +226,36 @@ class OverlayPackTest {
         compile(dir, "item", "vert", item, List.of("GLINT"));
         compile(dir, "item", "vert", item, List.of("GLINT", "GLINT_SPECIAL"));
         compile(dir, "item", "vert", item, List.of("OIT_ALPHA_ONLY"));
+        String itemFsh = OverlayShaders.itemFsh();
+        compile(dir, "item", "frag", itemFsh, List.of());
+        compile(dir, "item", "frag", itemFsh, List.of("GLINT"));
+        compile(dir, "item", "frag", itemFsh, List.of("ALPHA_CUTOUT 0.1"));
+        compile(dir, "item", "frag", itemFsh, List.of("OIT_ALPHA_ONLY"));
+        String entity = OverlayShaders.entityVsh();
+        String entityFsh = OverlayShaders.entityFsh();
+        for (List<String> defines : List.of(List.<String>of(), List.of("PER_FACE_LIGHTING"), List.of("NO_CARDINAL_LIGHTING"),
+                List.of("EMISSIVE"), List.of("NO_OVERLAY"), List.of("GLINT"), List.of("APPLY_TEXTURE_MATRIX"),
+                List.of("OIT_ALPHA_ONLY"), List.of("ALPHA_CUTOUT 0.1", "DISSOLVE"),
+                List.of("EMISSIVE", "NO_OVERLAY", "NO_CARDINAL_LIGHTING"))) {
+            compile(dir, "entity", "vert", entity, defines);
+            compile(dir, "entity", "frag", entityFsh, defines);
+        }
         compile(dir, "position_tex_color", "vert", OverlayShaders.positionTexColorVsh(), List.of());
         compile(dir, "position_tex_color", "frag", OverlayShaders.positionTexColorFsh(), List.of());
+    }
+
+    @Test
+    void hiddenPixelsAreDroppedByEveryHalfThatMarksThem() {
+        assertTrue(OverlayShaders.entityVsh().contains("layout(location = 8) out float cuHide;"));
+        assertTrue(OverlayShaders.entityFsh().contains("layout(location = 8) in float cuHide;"));
+        assertTrue(OverlayShaders.itemVsh(OVERLAY).contains("layout(location = 7) out float cuHide;"));
+        assertTrue(OverlayShaders.itemFsh().contains("layout(location = 7) in float cuHide;"));
+        for (String fsh : List.of(OverlayShaders.entityFsh(), OverlayShaders.itemFsh())) {
+            assertTrue(fsh.contains("if (cuHide > 0.5) {\n        discard;"), "drops marked pixels first");
+        }
+        // The menu's own icons are never hidden, however close: they are placed on the screen.
+        assertTrue(OverlayShaders.itemVsh(OVERLAY).contains("cuHide = !cu && cu_near(Position)"));
+        assertTrue(OverlayShaders.entityVsh().contains("const float CU_HIDE_NEAR = 2.200000;"));
     }
 
     @Test

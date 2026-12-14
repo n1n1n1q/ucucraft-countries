@@ -48,6 +48,9 @@ public final class OverlayPack {
         String core = "assets/minecraft/shaders/core/";
         files.put(core + "text.vsh", OverlayShaders.textVsh(overlay));
         files.put(core + "item.vsh", OverlayShaders.itemVsh(overlay));
+        files.put(core + "item.fsh", OverlayShaders.itemFsh());
+        files.put(core + "entity.vsh", OverlayShaders.entityVsh());
+        files.put(core + "entity.fsh", OverlayShaders.entityFsh());
         files.put(core + "position_tex_color.vsh", OverlayShaders.positionTexColorVsh());
         files.put(core + "position_tex_color.fsh", OverlayShaders.positionTexColorFsh());
         return new OverlayPack(files);

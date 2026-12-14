@@ -7,8 +7,8 @@ client mod is needed. The treasury is still an ordinary chest, because it holds 
 
 ## Screen overlay
 
-The overlay pack replaces three of the 26.4 client's core vertex shaders and one fragment
-shader. Nothing else in the game changes: other text, items and the HUD draw as before.
+The overlay pack replaces four of the 26.4 client's core vertex shaders and three fragment
+shaders. Nothing else in the game changes: other text, items and the HUD draw as before.
 
 - `text.vsh` and `item.vsh` recognise the menu's vertices by where they are. Every menu entity
   stands at the viewer's eye, and its transformation lifts it 100,000 blocks up (the cursor:
@@ -24,6 +24,11 @@ shader. Nothing else in the game changes: other text, items and the HUD draw as 
   the camera position: the seat is moved by under 1/32 of a block so the eye sits on a block
   fraction no standing player has.
 - Third person is held at the eye (`camera_distance` set to 0) while the menu is open.
+- `entity` and `item` (both halves) leave out anything drawn within 2.2 blocks of the camera
+  while a menu is open: the player's own arm, held item and, in third person, body. Mouse
+  movement reaches the server only as the player turning their head, so the view still turns
+  behind the panel as the cursor moves; without this, the arm and body would swing with it.
+  Pixels are cut one by one, so a mob standing at that distance is cut cleanly.
 
 The plugin serves the pack on the game port itself, at the address each player joined with,
 so no other port has to be open. `PackSniffer` sits first on every new connection: a Minecraft
@@ -183,8 +188,9 @@ apart. Change the `calibration:` values in that case, then confirm the result wi
   and put the cursor exactly over the pixel the server says is pointed at. It also checks that
   100,000 random world positions are never taken for the overlay, and that the camera flag is
   close and rarely set by chance.
-- **OverlayPackTest**: the pack's files and stable hash. With `glslangValidator` installed, it
-  compiles every shader in every variant the game uses, against stand-in includes and, when a
+- **OverlayPackTest**: the pack's files and stable hash, and that the halves which hide the
+  player's own model agree on it. With `glslangValidator` installed, it compiles every shader
+  in every variant the game uses, against stand-in includes and, when a
   26.4 client jar is on the machine, against the client's own.
 - **PackServerTest**: the separate pack server serves the pack and nothing else, and
   connections that send nothing or too much cannot block downloads.
