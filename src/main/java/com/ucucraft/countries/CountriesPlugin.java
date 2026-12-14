@@ -124,6 +124,7 @@ public final class CountriesPlugin extends JavaPlugin {
         CountryCommand countryCommand = new CountryCommand(services);
         menus = new Menus(services, countryCommand);
         services.menus = menus;
+        getServer().getServicesManager().register(com.ucucraft.ui.paper.MenuHost.class, menus, this, ServicePriority.Normal);
         bind("country", countryCommand);
         bind("accept", new AcceptCommand(services));
         bind("path", new PathCommand(services));

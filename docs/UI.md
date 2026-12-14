@@ -251,3 +251,9 @@ To add a screen, extend `Screen`, build a node tree in `render` from `MenuData`,
 buttons, and push the screen from another screen with `ui.push(...)`. Give interactive nodes
 stable `id`s. Then add the screen to `ScreensTest.screens()`, which lints it for every kind of
 viewer.
+
+## Sharing the menu host
+
+A plugin with a classpath dependency on Countries can look up `MenuHost.class` through Bukkit's services manager. Call `openMenu(player, root)` on the server thread. It returns the player's shared `UiSession`, or null after explaining a blocked open. Check `canOpen(player)` first to show something simpler to players who are riding, swimming, gliding or recently hurt. The host handles pack checks, input, localisation of controls and teardown. Opening another root replaces the current stack.
+
+Build screens with `ui.kit()` and use `ui.push(...)` for subpages. Before disabling a consumer, check `currentMenu(player)` and close its session only if the top screen belongs to that consumer. Weather uses this service for `/uw` and `/uw guide`.
