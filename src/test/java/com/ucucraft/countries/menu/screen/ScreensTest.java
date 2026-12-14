@@ -88,7 +88,14 @@ class ScreensTest {
                 new Named("land", LandScreen::new),
                 new Named("progress", ProgressScreen::new),
                 new Named("paths", PathsScreen::new),
-                new Named("path", c -> new PathScreen(c, "warlord")));
+                new Named("path", c -> new PathScreen(c, "warlord")),
+                new Named("era-past", c -> new EraScreen(c, 1)),
+                new Named("era-next", c -> new EraScreen(c, 3)),
+                new Named("era-future", c -> new EraScreen(c, 7)),
+                new Named("treasury", TreasuryScreen::new),
+                new Named("stewards", StewardsScreen::new),
+                new Named("flag-own", c -> new FlagScreen(c, own)),
+                new Named("flag-foreign", c -> new FlagScreen(c, foreign)));
     }
 
     static Stream<Arguments> cases() {
@@ -142,7 +149,7 @@ class ScreensTest {
 
     static final class Actions implements MenuContext.Actions {
         final List<String> ran = new ArrayList<>();
-        int treasuries;
+        final List<String> moved = new ArrayList<>();
 
         @Override
         public List<Component> run(UUID viewer, String... args) {
@@ -151,8 +158,15 @@ class ScreensTest {
         }
 
         @Override
-        public void openTreasury(UUID viewer) {
-            treasuries++;
+        public List<Component> take(UUID viewer, int slot, String expected, boolean half) {
+            moved.add("take " + slot + " " + expected + (half ? " half" : ""));
+            return List.of(Component.text("Took"));
+        }
+
+        @Override
+        public List<Component> store(UUID viewer, int inventorySlot, boolean half) {
+            moved.add("store " + inventorySlot + (half ? " half" : ""));
+            return List.of(Component.text("Stored"));
         }
     }
 
@@ -269,39 +283,106 @@ class ScreensTest {
     }
 
     @Test
-    void landMapScrollsOnlyAShortWay() {
-        Run run = new Run(Fixture.Kind.LEADER, new Named("land", LandScreen::new));
+    void landMapPansOnlyAsFarAsTheRange() {
+        Run run = new Run(Fixture.Kind.CITIZEN, new Named("land", LandScreen::new));
         LandScreen land = (LandScreen) run.session.top();
-        for (int i = 0; i < 50; i++) {
+        for (int i = 0; i < 1000; i++) {
             run.session.move(1, 0);
             run.session.move(0, -1);
         }
-        assertEquals(run.data.panRange, land.offsetX());
-        assertEquals(-run.data.panRange, land.offsetZ());
+        assertEquals(3 + run.data.panRange, land.centreChunkX());
+        assertEquals(-2 - run.data.panRange, land.centreChunkZ());
         run.session.render();
-        assertClean(run.frame(), "land scrolled to the corner");
-        for (int i = 0; i < 100; i++) {
+        assertClean(run.frame(), "land panned to the corner");
+        for (int i = 0; i < 2000; i++) {
             run.session.move(-1, 1);
         }
-        assertEquals(-run.data.panRange, land.offsetX());
-        assertEquals(run.data.panRange, land.offsetZ());
+        assertEquals(3 - run.data.panRange, land.centreChunkX());
+        assertEquals(-2 + run.data.panRange, land.centreChunkZ());
     }
 
     @Test
-    void landScrollingOnlyRecoloursCells() {
+    void landPanningOnlyRecoloursRows() {
         Run run = new Run(Fixture.Kind.LEADER, new Named("land", LandScreen::new));
         int before = run.host.live();
         run.session.move(1, 0);
         run.session.render();
-        assertEquals(before, run.host.live(), "scrolling must reuse the same entities");
+        assertEquals(before, run.host.live(), "panning must reuse the same entities");
+    }
+
+    @Test
+    void landMapIsDraggedWithTheSecondaryButton() {
+        Run run = new Run(Fixture.Kind.LEADER, new Named("land", LandScreen::new));
+        LandScreen land = (LandScreen) run.session.top();
+        run.settle();
+        Hit map = run.frame().hitById("map");
+        assertNotNull(map);
+        float x = map.bounds().cx();
+        float y = map.bounds().cy();
+        run.session.pointer(x, y);
+        run.session.click(Node.Click.SECONDARY);
+        // Drag the map four chunks to the right: the view moves four chunks west.
+        float chunk = LandScreen.ZOOMS[land.zoom()] * LandScreen.SQUARES;
+        for (int i = 1; i <= 4; i++) {
+            run.session.pointer(x + chunk * i, y);
+            run.session.tick();
+            run.session.click(Node.Click.SECONDARY);
+        }
+        run.session.render();
+        assertEquals(3 - 4, land.centreChunkX());
+        assertEquals(-2, land.centreChunkZ());
+        assertTrue(run.actions.ran.isEmpty(), "dragging must not claim: " + run.actions.ran);
+        assertClean(run.frame(), "land after a drag");
+    }
+
+    @Test
+    void landJumpsBetweenTheCountrysPatches() {
+        Run run = new Run(Fixture.Kind.LEADER, new Named("land", LandScreen::new));
+        LandScreen land = (LandScreen) run.session.top();
+        run.settle();
+        click(run, "mine");
+        assertEquals(3, land.centreChunkX());
+        click(run, "mine");
+        assertEquals(200, land.centreChunkX());
+        assertEquals(150, land.centreChunkZ());
+        // The far outpost may be looked around although it is beyond the pan range of the player.
+        run.session.move(1, 0);
+        assertEquals(201, land.centreChunkX());
+        run.session.jump();
+        assertEquals(3, land.centreChunkX());
+        click(run, "center");
+        assertEquals(3, land.centreChunkX());
+        assertEquals(-2, land.centreChunkZ());
+    }
+
+    @Test
+    void landZoomsWithTheWheelAndButtons() {
+        Run run = new Run(Fixture.Kind.LEADER, new Named("land", LandScreen::new));
+        LandScreen land = (LandScreen) run.session.top();
+        run.settle();
+        int start = land.zoom();
+        click(run, "zoom-in");
+        assertEquals(start + 1, land.zoom());
+        Hit map = run.frame().hitById("map");
+        run.session.pointer(map.bounds().cx(), map.bounds().cy());
+        for (int i = 0; i < 10; i++) {
+            run.session.scroll(1);
+        }
+        assertEquals(0, land.zoom());
+        for (int zoom = 0; zoom < LandScreen.ZOOMS.length; zoom++) {
+            run.session.render();
+            assertClean(run.frame(), "land at zoom " + zoom);
+            assertTrue(run.frame().ops().size() <= CONFIG.entityBudget());
+            run.session.scroll(-1);
+        }
     }
 
     @Test
     void landClicksClaimAndRelease() {
         Run run = new Run(Fixture.Kind.LEADER, new Named("land", LandScreen::new));
         run.settle();
-        // Column 8, row 5 is the player's chunk (own land): releasing asks first.
-        clickCell(run, 8, 5);
+        // The player's chunk is own land: releasing asks first.
+        clickChunk(run, 3, -2);
         assertTrue(run.session.hasModal(), "releasing own land must ask first");
         Hit yes = run.frame().hitById("modal-yes");
         run.session.pointer(yes.bounds().cx(), yes.bounds().cy());
@@ -309,15 +390,24 @@ class ScreensTest {
         assertEquals(List.of("unclaim 3 -2"), run.actions.ran);
         run.settle();
         // Three chunks east of the player is claimable in the fixture.
-        clickCell(run, 11, 5);
+        clickChunk(run, 6, -2);
         assertEquals("claim 6 -2", run.actions.ran.getLast());
     }
 
-    private static void clickCell(Run run, int col, int row) {
-        Hit cell = run.frame().hitById("c" + col + "_" + row);
-        assertNotNull(cell);
-        run.session.pointer(cell.bounds().cx(), cell.bounds().cy());
+    private static void clickChunk(Run run, int x, int z) {
+        LandScreen land = (LandScreen) run.session.top();
+        float[] at = land.positionOf(run.session, x, z);
+        assertNotNull(at, "chunk " + x + ", " + z + " is not on the map");
+        run.session.pointer(at[0], at[1]);
         run.session.render();
+        run.session.click(Node.Click.PRIMARY);
+        run.settle();
+    }
+
+    private static void click(Run run, String id) {
+        Hit hit = run.frame().hitById(id);
+        assertNotNull(hit, id);
+        run.session.pointer(hit.bounds().cx(), hit.bounds().cy());
         run.session.click(Node.Click.PRIMARY);
         run.settle();
     }
@@ -326,9 +416,85 @@ class ScreensTest {
     void wandererCannotChangeLand() {
         Run run = new Run(Fixture.Kind.WANDERER, new Named("land", LandScreen::new));
         run.settle();
-        clickCell(run, 8, 5);
-        clickCell(run, 11, 5);
+        clickChunk(run, 3, -2);
+        clickChunk(run, 6, -2);
         assertTrue(run.actions.ran.isEmpty(), run.actions.ran.toString());
+    }
+
+    @Test
+    void eraScreenStepsThroughTheLadder() {
+        Run run = new Run(Fixture.Kind.LEADER, new Named("progress", ProgressScreen::new));
+        run.settle();
+        click(run, "next");
+        assertTrue(run.session.top() instanceof EraScreen, "the next-era card opens the era");
+        assertEquals(3, ((EraScreen) run.session.top()).index());
+        run.session.back();
+        run.settle();
+        click(run, "era0");
+        assertEquals(0, ((EraScreen) run.session.top()).index());
+        Run era = new Run(Fixture.Kind.LEADER, new Named("era", c -> new EraScreen(c, 3)));
+        era.settle();
+        EraScreen screen = (EraScreen) era.session.top();
+        click(era, "next");
+        assertEquals(4, screen.index());
+        era.session.move(-1, 0);
+        era.session.move(-1, 0);
+        assertEquals(2, screen.index());
+        for (int i = 0; i < 20; i++) {
+            era.session.move(-1, 0);
+        }
+        assertEquals(0, screen.index());
+        era.session.render();
+        assertClean(era.frame(), "first era");
+    }
+
+    @Test
+    void treasuryTakesAndStores() {
+        Run run = new Run(Fixture.Kind.LEADER, new Named("treasury", TreasuryScreen::new));
+        run.settle();
+        Hit first = run.frame().hitById("v0");
+        run.session.pointer(first.bounds().cx(), first.bounds().cy());
+        run.session.click(Node.Click.PRIMARY);
+        run.settle();
+        run.session.click(Node.Click.SECONDARY);
+        run.settle();
+        Hit mine = run.frame().hitById("p0");
+        run.session.pointer(mine.bounds().cx(), mine.bounds().cy());
+        run.session.click(Node.Click.PRIMARY);
+        assertEquals(List.of("take 0 minecraft:iron_ingot", "take 0 minecraft:iron_ingot half", "store 0"),
+                run.actions.moved);
+        TreasuryScreen screen = (TreasuryScreen) run.session.top();
+        run.settle();
+        click(run, "next");
+        assertEquals(2, screen.page());
+    }
+
+    @Test
+    void citizenWithoutWithdrawCanOnlyStore() {
+        Run run = new Run(Fixture.Kind.CITIZEN, new Named("treasury", TreasuryScreen::new));
+        run.settle();
+        Hit first = run.frame().hitById("v0");
+        run.session.pointer(first.bounds().cx(), first.bounds().cy());
+        run.session.click(Node.Click.PRIMARY);
+        assertTrue(run.actions.moved.isEmpty(), run.actions.moved.toString());
+    }
+
+    @Test
+    void flagEditorSavesTheDesign() {
+        Run run = new Run(Fixture.Kind.LEADER, new Named("flag", c -> new FlagScreen(c, Fixture.uuid(100))));
+        run.settle();
+        click(run, "add");
+        click(run, "d-blue");
+        click(run, "p-creeper");
+        click(run, "save");
+        assertEquals("flag design white stripe_top:red border:black creeper:blue", run.actions.ran.getLast());
+    }
+
+    @Test
+    void othersOnlyLookAtAFlag() {
+        Run run = new Run(Fixture.Kind.CITIZEN, new Named("flag", c -> new FlagScreen(c, Fixture.uuid(100))));
+        run.settle();
+        assertTrue(run.frame().hitById("save") == null, "a citizen sees no save button");
     }
 
     @Test

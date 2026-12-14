@@ -76,6 +76,15 @@ public final class UiSession {
     private boolean pointerValid;
     private long tick;
     private long lastClick = Long.MIN_VALUE / 2;
+    /** Ticks a drag outlives the latest secondary click: a held button repeats every four. */
+    static final int DRAG_HOLD = 7;
+    private String dragKey;
+    private long dragUntil;
+    private float dragX;
+    private float dragY;
+    /** Where the pointer was when the frame was last drawn, for nodes that track it. */
+    private float drawnX = Float.NaN;
+    private float drawnY = Float.NaN;
     /** What was hovered when the latest results arrived; hovering anything else shows its tooltip again. */
     private String toastHover;
     private Interrupt closeReason;
@@ -214,6 +223,9 @@ public final class UiSession {
                 dirty = true;
             }
         }
+        if (dragKey != null && tick > dragUntil) {
+            dragKey = null;
+        }
         Screen top = stack.peek();
         if (top != null && top.refreshTicks() > 0 && tick % top.refreshTicks() == 0) {
             dirty = true;
@@ -233,6 +245,17 @@ public final class UiSession {
         if (state != State.OPEN) {
             return;
         }
+        if (dragKey != null && tick <= dragUntil) {
+            Hit dragged = frame.hit(dragKey);
+            float dx = x - dragX;
+            float dy = y - dragY;
+            dragX = x;
+            dragY = y;
+            if (dragged != null && dragged.drag() != null && (dx != 0 || dy != 0)) {
+                dragged.drag().by(dx, dy);
+                dirty = true;
+            }
+        }
         Hit hit = frame.hitAt(x, y);
         String next = hit == null ? null : hit.key();
         if (!java.util.Objects.equals(next, hovered)) {
@@ -241,7 +264,27 @@ public final class UiSession {
             if (hit != null && hit.clickable()) {
                 host.sound("hover");
             }
+        } else if (hit != null && hit.tracks() && !(Math.abs(x - drawnX) < 0.5f && Math.abs(y - drawnY) < 0.5f)) {
+            dirty = true;
         }
+    }
+
+    /** Whether the pointer is on the panel; {@link #pointerX()} and {@link #pointerY()} say where. */
+    public boolean pointerValid() {
+        return pointerValid;
+    }
+
+    public float pointerX() {
+        return pointerX;
+    }
+
+    public float pointerY() {
+        return pointerY;
+    }
+
+    /** Whether a drag is under way (the secondary button held over a draggable node). */
+    public boolean dragging() {
+        return dragKey != null && tick <= dragUntil;
     }
 
     /** The crosshair left the panel. */
@@ -254,6 +297,9 @@ public final class UiSession {
     }
 
     public void click(Node.Click click) {
+        if (click == Node.Click.SECONDARY && state == State.OPEN && drag()) {
+            return;
+        }
         if (state != State.OPEN || tick - lastClick < config.clickCooldown()) {
             return;
         }
@@ -271,6 +317,22 @@ public final class UiSession {
         host.sound(hit.sound() != null ? hit.sound() : "click");
         hit.action().run(click);
         dirty = true;
+    }
+
+    /** Starts or keeps up a drag when the secondary button is on a draggable node; false otherwise. */
+    private boolean drag() {
+        boolean ongoing = dragKey != null && tick <= dragUntil;
+        Hit target = ongoing ? frame.hit(dragKey) : hovered == null ? null : frame.hit(hovered);
+        if (target == null || target.drag() == null || target.disabled()) {
+            return false;
+        }
+        if (!ongoing || !target.key().equals(dragKey)) {
+            dragX = pointerX;
+            dragY = pointerY;
+        }
+        dragKey = target.key();
+        dragUntil = tick + DRAG_HOLD;
+        return true;
     }
 
     public void scroll(int delta) {
@@ -443,6 +505,8 @@ public final class UiSession {
         }
         dirty = false;
         renders++;
+        drawnX = pointerValid ? pointerX : Float.NaN;
+        drawnY = pointerValid ? pointerY : Float.NaN;
         Frame next = Layout.render(chrome(), new Rect(0, 0, config.panelWidth(), config.panelHeight()), hovered);
         Patch patch = Patch.diff(live, next.ops());
         if (!patch.isEmpty()) {

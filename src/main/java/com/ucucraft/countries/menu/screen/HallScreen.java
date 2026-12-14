@@ -103,7 +103,7 @@ public final class HallScreen extends Screen {
         tiles.add(tile("land", "minecraft:filled_map", "ui-tile-land", "ui-tile-land-sub",
                 () -> ui.push(new LandScreen(c))));
         tiles.add(tile("treasury", "minecraft:barrel", "ui-tile-treasury", "ui-tile-treasury-sub",
-                () -> c.actions.openTreasury(c.viewer)));
+                () -> ui.push(new TreasuryScreen(c))));
         tiles.add(tile("diplomacy", "minecraft:lectern", "ui-tile-diplomacy",
                 me.offers() > 0 ? "ui-tile-diplomacy-offers" : "ui-tile-diplomacy-sub",
                 () -> ui.push(new DiplomacyScreen(c)), "count", String.valueOf(me.offers())));

@@ -61,6 +61,7 @@ public final class Theme {
         DEFAULTS.put("map-far", 0xFF2A3136);
         DEFAULTS.put("map-you", 0xFFFFFFFF);
         DEFAULTS.put("map-cursor", 0xFFF5D395);
+        DEFAULTS.put("map-unknown", 0xFF1E2327);
     }
 
     private final Map<String, Integer> colors;

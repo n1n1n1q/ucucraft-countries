@@ -155,8 +155,8 @@ dynmap:
 # The /country menus. Their look, size and controls live in ui.yml.
 menu:
   map:
-    # How far the land map may be scrolled away from the player, in chunks.
-    pan-range: 12
+    # How far the land map may be scrolled away from the player or your own claims, in chunks.
+    pan-range: 128
 
 # BlockShips recipe and operation gates, keyed by the vendor's item or vessel ID.
 # Use IDs from eras.yml. Unlisted IDs are unrestricted. Unknown era IDs lock that entry.

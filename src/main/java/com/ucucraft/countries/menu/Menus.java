@@ -10,6 +10,7 @@ import java.util.function.Function;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -20,9 +21,13 @@ import com.ucucraft.countries.config.Feedback;
 import com.ucucraft.countries.menu.screen.CountriesScreen;
 import com.ucucraft.countries.menu.screen.HallScreen;
 import com.ucucraft.countries.menu.screen.LandScreen;
+import com.ucucraft.countries.menu.screen.TreasuryScreen;
 import com.ucucraft.countries.menu.view.MenuContext;
 import com.ucucraft.countries.menu.view.MenuData;
+import com.ucucraft.countries.command.sub.VaultSub;
 import com.ucucraft.countries.model.Country;
+import com.ucucraft.countries.rank.RankPermission;
+import com.ucucraft.countries.vault.CountryVault;
 import com.ucucraft.ui.paper.OverlaySettings;
 import com.ucucraft.ui.paper.PaperUi;
 import com.ucucraft.ui.paper.UiConfigLoader;
@@ -36,31 +41,22 @@ import net.kyori.adventure.text.Component;
 /**
  * The Charter Hall: every country screen starts here. Menus float in front of the player (see
  * com.ucucraft.ui); actions run the same subcommands as chat, and whatever they would print
- * shows up as a toast on the panel. The treasury stays a chest, since it holds real items.
+ * shows up as a toast on the panel.
  */
 public final class Menus implements Listener {
 
-    /** Per-player state of the chest screens. */
-    static final class Session {
-        int treasuryPage = 1;
-    }
-
     final Services services;
-    final Ui ui;
     private final CountryCommand commands;
-    private final Map<UUID, Session> sessions = new HashMap<>();
     private final MenuData data;
     private final MenuContext.Lang lang;
     private final MenuContext.Actions actions;
     private final PaperUi paper;
-
-    final TreasuryMenu treasury;
+    private final MapColors colors = new MapColors();
 
     public Menus(Services services, CountryCommand commands) {
         this.services = services;
         this.commands = commands;
-        this.ui = new Ui(services);
-        this.data = new LiveMenuData(services);
+        this.data = new LiveMenuData(services, colors);
         this.lang = new MenuContext.Lang() {
             @Override
             public Component t(String key, String... placeholders) {
@@ -80,20 +76,23 @@ public final class Menus implements Listener {
             }
 
             @Override
-            public void openTreasury(UUID viewer) {
+            public List<Component> take(UUID viewer, int slot, String expected, boolean half) {
                 Player player = Bukkit.getPlayer(viewer);
-                if (player != null) {
-                    treasury.open(player, session(player).treasuryPage, List.of());
-                }
+                return player == null ? List.of() : Menus.this.take(player, slot, expected, half);
+            }
+
+            @Override
+            public List<Component> store(UUID viewer, int inventorySlot, boolean half) {
+                Player player = Bukkit.getPlayer(viewer);
+                return player == null ? List.of() : Menus.this.store(player, inventorySlot, half);
             }
         };
-        this.treasury = new TreasuryMenu(this);
         UiConfig config = loadConfig();
         this.paper = new PaperUi(services.plugin, config, OverlaySettings.load(
                 YamlConfiguration.loadConfiguration(new File(services.plugin.getDataFolder(), "ui.yml"))));
         applyTexts();
         services.plugin.getServer().getPluginManager().registerEvents(this, services.plugin);
-        services.plugin.getServer().getPluginManager().registerEvents(new ChestMenu.Clicks(services.plugin), services.plugin);
+        colors.start(services.plugin);
     }
 
     // ---- entry points used by commands ----
@@ -111,11 +110,11 @@ public final class Menus implements Listener {
     }
 
     public void treasury(Player player) {
-        treasury.open(player, 1, List.of());
+        ledger(player, 1);
     }
 
     public void ledger(Player player, int page) {
-        treasury.open(player, page, List.of());
+        open(player, c -> new TreasuryScreen(c, page));
     }
 
     /** The menu framework, for the self test and admin tools. */
@@ -145,6 +144,7 @@ public final class Menus implements Listener {
 
     public void shutdown() {
         paper.shutdown();
+        colors.stop();
     }
 
     /** Opens the hall, then the given screen on top of it so going back leads to the hall. */
@@ -170,34 +170,51 @@ public final class Menus implements Listener {
         return Feedback.capture(player, () -> commands.dispatch(player, args));
     }
 
-    Session session(Player player) {
-        return sessions.computeIfAbsent(player.getUniqueId(), id -> new Session());
-    }
-
-    Country countryOf(Player player) {
-        return services.countries.getByPlayer(player.getUniqueId());
-    }
-
     /**
-     * Leaves a chest screen for the hall. When the floating menu waits behind the chest, closing
-     * the chest brings it back; otherwise the hall opens.
+     * Moves a vault stack, or half of it, into the player's inventory. The screen names the stack
+     * it showed; when someone else moved it in the meantime nothing happens.
      */
-    void hub(Player player, List<Component> feedback) {
-        UiSession open = paper.session(player);
-        if (open != null && open.isOpen()) {
-            player.closeInventory();
-        } else {
-            open(player, null);
-            open = paper.session(player);
-        }
-        if (open != null && !feedback.isEmpty()) {
-            open.toast(feedback);
-        }
+    List<Component> take(Player player, int slot, String expected, boolean half) {
+        return Feedback.capture(player, () -> {
+            Country country = services.countries.getByPlayer(player.getUniqueId());
+            if (country == null || !services.ranks.can(country, player.getUniqueId(), RankPermission.WITHDRAW)) {
+                services.eraMessages.send(player, "vault-no-withdraw");
+                return;
+            }
+            CountryVault vault = services.vaults.get(country);
+            ItemStack stack = slot >= 0 && slot < vault.size() ? vault.get(slot) : null;
+            if (stack == null || !LiveMenuData.stackIcon(stack).key().equals(expected)) {
+                services.messages.send(player, "menu-ledger-moved");
+                return;
+            }
+            String name = LiveMenuData.stackName(stack);
+            int amount = half ? (stack.getAmount() + 1) / 2 : stack.getAmount();
+            int moved = vault.transferTo(slot, amount, player.getInventory());
+            if (moved > 0) {
+                services.vaults.save();
+                services.eraMessages.send(player, "vault-withdrawn", "amount", String.valueOf(moved), "item", name);
+            }
+            if (moved < amount) {
+                services.eraMessages.send(player, "vault-inventory-full");
+            }
+        });
     }
 
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        sessions.remove(event.getPlayer().getUniqueId());
+    /** Stores the stack in this inventory slot (0-35), or half of it, like vault deposit. */
+    List<Component> store(Player player, int inventorySlot, boolean half) {
+        return Feedback.capture(player, () -> {
+            Country country = services.countries.getByPlayer(player.getUniqueId());
+            if (country == null) {
+                commands.dispatch(player, "vault");
+                return;
+            }
+            ItemStack stack = player.getInventory().getItem(inventorySlot);
+            if (stack == null || stack.getType().isAir()) {
+                return;
+            }
+            VaultSub.store(services, player, country, inventorySlot,
+                    half ? (stack.getAmount() + 1) / 2 : Integer.MAX_VALUE);
+        });
     }
 
     private UiConfig loadConfig() {

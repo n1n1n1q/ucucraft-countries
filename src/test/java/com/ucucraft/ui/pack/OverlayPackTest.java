@@ -40,10 +40,20 @@ class OverlayPackTest {
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(pack.zip()))) {
             ZipEntry entry;
             while ((entry = in.getNextEntry()) != null) {
-                unzipped.put(entry.getName(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                byte[] bytes = in.readAllBytes();
+                if (entry.getName().endsWith(".png")) {
+                    assertTrue(java.util.Arrays.equals(pack.binaries().get(entry.getName()), bytes), entry.getName());
+                    java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new ByteArrayInputStream(bytes));
+                    assertEquals(8, image.getWidth(), "square glyph is readable and 8 pixels wide");
+                    assertEquals(0xFFFFFFFF, image.getRGB(3, 5), "square glyph is opaque white");
+                    continue;
+                }
+                unzipped.put(entry.getName(), new String(bytes, StandardCharsets.UTF_8));
             }
         }
         assertEquals(pack.files(), unzipped);
+        assertTrue(unzipped.get("assets/countries/font/map.json").contains("\"file\": \"countries:font/square.png\""));
+        assertTrue(unzipped.get("assets/countries/font/map.json").contains("\"\\ue101\": -1"));
         assertTrue(unzipped.get("pack.mcmeta").contains("\"min_format\": " + OverlayPack.PACK_FORMAT));
         assertEquals(pack.sha1(), OverlayPack.build(OVERLAY).sha1(), "same settings, same bytes");
         Overlay other = new Overlay(new Viewport.Ndc(-0.7, 0.7, -0.5, 0.6), OVERLAY.panelAspect(), 14);

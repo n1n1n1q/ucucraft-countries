@@ -24,8 +24,14 @@ public final class MenuContext {
         /** Runs /country with these arguments as the viewer and returns what it would have said in chat. */
         List<Component> run(UUID viewer, String... args);
 
-        /** Opens the vault chest; the menu waits behind it. */
-        void openTreasury(UUID viewer);
+        /**
+         * Takes a stack (or half of it) out of the vault, if the slot still holds what the
+         * viewer saw (its icon key); returns what happened.
+         */
+        List<Component> take(UUID viewer, int slot, String expected, boolean half);
+
+        /** Stores one slot of the viewer's inventory (the stack, or half of it) in the vault; returns what happened. */
+        List<Component> store(UUID viewer, int inventorySlot, boolean half);
     }
 
     /** Builds the first screen, so screens can start over when the viewer's country changes. */

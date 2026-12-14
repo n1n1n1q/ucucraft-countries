@@ -43,21 +43,31 @@ public final class ProgressScreen extends Screen {
         if (era == null) {
             return Box.column(kit.muted(c.t("ui-progress-none"))).center().id("none");
         }
+        int current = currentIndex(era.ladder());
         Box left = Box.column(
-                        eraCard("current", era.currentIcon(), c.t("ui-progress-current"), era.current(),
+                        eraCard(ui, "current", current, era.currentIcon(), c.t("ui-progress-current"), era.current(),
                                 c.t("ui-progress-since", "time", era.since())),
                         era.next() == null
                                 ? kit.card().id("next").add(kit.muted(c.t("ui-progress-final")))
-                                : eraCard("next", era.nextIcon(), c.t("ui-progress-next"), era.next(),
+                                : eraCard(ui, "next", current + 1, era.nextIcon(), c.t("ui-progress-next"), era.next(),
                                 c.t("ui-progress-ready", "percent", String.valueOf(Math.round(era.readiness() * 100))))
                                 .add(kit.bar(era.readiness(), 3).id("bar")),
                         actions(ui, era))
                 .width(160).gap(5).id("left");
-        return Box.column(ladder(era.ladder()), Box.row(left, requirements(era)).gap(6).grow(1))
+        return Box.column(ladder(ui, era.ladder()), Box.row(left, requirements(era)).gap(6).grow(1))
                 .gap(6).id("progress");
     }
 
-    private Box ladder(List<EraStep> steps) {
+    private static int currentIndex(List<EraStep> steps) {
+        for (int i = 0; i < steps.size(); i++) {
+            if (steps.get(i).current()) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private Box ladder(UiSession ui, List<EraStep> steps) {
         Kit kit = c.kit;
         Box row = Box.row().id("ladder").height(24).padding(0, 6).cross(Box.Align.CENTER)
                 .background(kit.c("surface-sunken"));
@@ -66,8 +76,10 @@ public final class ProgressScreen extends Screen {
             if (i > 0) {
                 row.add(Shape.rect(kit.c(step.reached() ? "accent" : "panel-edge")).height(2).grow(1).id("link" + i));
             }
+            int index = i;
             Box icon = Box.stack(Icon.of(step.icon(), 14)).id("era" + i).size(18, 18).center()
-                    .tooltip(step.name());
+                    .hover(kit.c("surface-hover")).tooltip(c.t("ui-progress-era-tip", "era", FontMetrics.plain(step.name())))
+                    .onClick(() -> ui.push(new EraScreen(c, index)));
             if (step.current()) {
                 icon.border(kit.c("accent"), 1);
             }
@@ -76,9 +88,12 @@ public final class ProgressScreen extends Screen {
         return row;
     }
 
-    private Box eraCard(String id, com.ucucraft.ui.core.IconRef icon, Component label, Component name, Component detail) {
+    private Box eraCard(UiSession ui, String id, int index, com.ucucraft.ui.core.IconRef icon, Component label,
+                        Component name, Component detail) {
         Kit kit = c.kit;
-        return kit.card().id(id).add(
+        return kit.card().id(id).hover(kit.c("surface-hover")).hoverAccent(kit.c("accent"))
+                .tooltip(c.t("ui-progress-era-tip", "era", FontMetrics.plain(name)))
+                .onClick(() -> ui.push(new EraScreen(c, index))).add(
                 Box.row(Icon.of(icon, 18),
                         Box.column(kit.dim(FontMetrics.plain(label)).id("label"),
                                 Label.of(name).color(kit.c("text")).id("name")).gap(2).grow(1).shrink(true))
@@ -96,7 +111,7 @@ public final class ProgressScreen extends Screen {
         }
         column.add(Box.row(
                         kit.button("treasury", c.t("ui-progress-treasury"), c.t("ui-progress-treasury-tip"),
-                                () -> c.actions.openTreasury(c.viewer)).grow(1),
+                                () -> ui.push(new TreasuryScreen(c))).grow(1),
                         c.me().pathsEnabled() ? kit.button("paths", c.t("ui-progress-paths"), c.t("ui-progress-paths-tip"),
                                 () -> ui.push(new PathsScreen(c))).grow(1) : null)
                 .gap(4));

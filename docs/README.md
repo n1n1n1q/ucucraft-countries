@@ -20,6 +20,7 @@ A Paper (26.4) plugin for creating and managing countries.
 | `/country demote <player>` | Lower a lower-ranked citizen one rank. |
 | `/country kick <player>` | Exile a lower-ranked citizen. |
 | `/country flag` | Make the banner in your main hand the country flag (leader only). |
+| `/country flag design <base dye> [pattern:dye]...` | Set the flag from a base colour and up to 6 pattern layers, e.g. `white stripe_top:red border:black` (leader only; the flag menu uses this). |
 | `/country era` | Show era progress and requirements. |
 | `/path` | Show your path, its tiers and abilities. |
 | `/path list` | List every path with a short pitch. |
@@ -207,20 +208,20 @@ java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain 
 `/country` opens the Charter Hall on your screen, over the world. Move the mouse to point at a
 button and click it, sneak to go back, and press F to close. Menus need the small resource pack
 offered on joining; players who declined it are offered it again when they open one. Screens: the hall, the list of countries,
-each country's record and citizens, a scrollable land map for claiming, diplomacy, era progress
-and paths. Buttons run the same checks as the chat commands, and what a command would have said
-shows in the panel's status bar. The treasury is an ordinary chest showing the vault's real
-slots. The menu waits behind it while it is open.
+each country's record and citizens, a draggable land map for claiming, diplomacy, era progress
+with a page for every era, the treasury, the flag designer and paths. Buttons run the same
+checks as the chat commands, and what a command would have said shows in the panel's status
+bar.
 
 The plugin serves that pack on the game port, so no other port has to be open. No datapack is
 needed. Controls, what happens when an inventory, a dialog,
 chat or a potion effect interrupts the menu, how to customise it, and how it is tested are
 described in [UI.md](UI.md).
 
-- **Treasury**: left-click a stack to take it, right-click to take half, shift-click to take
-  every item of that kind, and shift-click items in your own inventory to store them. Era
-  reserve caps still apply. Everyone looking at the same vault sees changes at once. The
-  ruler's tripwire hook opens vault access, where clicking a citizen's head grants or revokes
+- **Treasury**: the vault page on the left, your own inventory on the right. Click a vault
+  stack to take it, right-click to take half; click one of your stacks to store it,
+  right-click to store half. The wheel turns vault pages. Era reserve caps still apply. The
+  leader's Access button opens vault access, where clicking a citizen grants or revokes
   withdrawals.
 
 The optional datapack (`build/distributions/countries-dialogs.zip`) now only carries the
