@@ -1,0 +1,232 @@
+package com.ucucraft.ui.pack;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.ucucraft.ui.session.Overlay;
+import com.ucucraft.ui.session.UiConfig;
+import com.ucucraft.ui.session.Viewport;
+
+class OverlayPackTest {
+
+    private static final Overlay OVERLAY = new Overlay(UiConfig.defaults().safe(), UiConfig.defaults().panelAspect(), 14);
+
+    @Test
+    void packHoldsTheShadersAndAStableHash() throws IOException {
+        OverlayPack pack = OverlayPack.build(OVERLAY);
+        Map<String, String> unzipped = new HashMap<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(pack.zip()))) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                unzipped.put(entry.getName(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        }
+        assertEquals(pack.files(), unzipped);
+        assertTrue(unzipped.get("pack.mcmeta").contains("\"min_format\": " + OverlayPack.PACK_FORMAT));
+        assertEquals(pack.sha1(), OverlayPack.build(OVERLAY).sha1(), "same settings, same bytes");
+        Overlay other = new Overlay(new Viewport.Ndc(-0.7, 0.7, -0.5, 0.6), OVERLAY.panelAspect(), 14);
+        assertNotEquals(pack.sha1(), OverlayPack.build(other).sha1(), "the hash follows the settings");
+        assertTrue(pack.sha1().matches("[0-9a-f]{40}"));
+    }
+
+    @Test
+    void shadersCarryTheJavaConstants() {
+        String text = OverlayShaders.textVsh(OVERLAY);
+        assertTrue(text.contains("const float CU_PANEL = 100000.000000;"));
+        assertTrue(text.contains("const float CU_CURSOR = 200000.000000;"));
+        assertTrue(text.contains("const float CU_PLANE = " + String.format(java.util.Locale.ROOT, "%.6f", OVERLAY.planeDistance())));
+        assertTrue(text.contains("vec4(-0.620000, 0.620000, -0.500000, 0.560000)"));
+        assertTrue(OverlayShaders.positionTexColorVsh().contains("0.625000"), "flag fraction is 5/128 of a block");
+    }
+
+    // ---- compiling the shaders as the game would ----
+
+    /** The 26.4 includes' interface: the uniform blocks and functions the shaders use, as declared there. */
+    private static final Map<String, String> INCLUDES = Map.of(
+            "dynamictransforms.glsl", """
+                    layout(std140) uniform DynamicTransforms {
+                        mat4 ModelViewMat;
+                        mat4 TextureMat;
+                        vec4 ColorModulator;
+                        vec3 ModelOffset;
+                    };
+                    """,
+            "projection.glsl", """
+                    layout(std140) uniform Projection {
+                        mat4 ProjMat;
+                    };
+                    """,
+            "globals.glsl", """
+                    layout(std140) uniform Globals {
+                        ivec3 CameraBlockPos;
+                        float GlintAlpha;
+                        vec3 CameraOffset;
+                        float GameTime;
+                        vec2 ScreenSize;
+                        int MenuBlurRadius;
+                        int UseRgss;
+                    };
+                    """,
+            "fog.glsl", """
+                    layout(std140) uniform Fog {
+                        vec4 FogColor;
+                        float FogEnvironmentalStart;
+                        float FogEnvironmentalEnd;
+                        float FogRenderDistanceStart;
+                        float FogRenderDistanceEnd;
+                        float FogSkyEnd;
+                        float FogCloudsEnd;
+                    };
+                    float fog_spherical_distance(vec3 pos) { return length(pos); }
+                    float fog_cylindrical_distance(vec3 pos) { return max(length(pos.xz), abs(pos.y)); }
+                    """,
+            "sample_lightmap.glsl", """
+                    vec4 sample_lightmap(sampler2D lightMap, ivec2 uv) {
+                        return texture(lightMap, clamp((uv / 256.0) + 0.5 / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0)));
+                    }
+                    """,
+            "light.glsl", """
+                    layout(std140) uniform Lighting {
+                        vec3 Light0_Direction;
+                        vec3 Light1_Direction;
+                    };
+                    vec4 minecraft_mix_light(vec3 lightDir0, vec3 lightDir1, vec3 normal, vec4 color) {
+                        return color * min(1.0, max(0.0, dot(lightDir0, normal)) + max(0.0, dot(lightDir1, normal)) + 0.4);
+                    }
+                    """);
+
+    private static final Pattern INCLUDE = Pattern.compile("#include <minecraft:([a-z_]+\\.glsl)>");
+
+    /**
+     * The real includes, read from a 26.4 client jar when there is one (the launcher's, or the
+     * one {@code -Dui.clientJar} names); null otherwise. Nothing of the game is kept in this repository.
+     */
+    private static Map<String, String> clientIncludes() throws IOException {
+        String named = System.getProperty("ui.clientJar", "");
+        File jar = named.isBlank()
+                ? new File(System.getProperty("user.home"), "Library/Application Support/minecraft/versions/26.4/26.4.jar")
+                : new File(named);
+        if (!jar.isFile()) {
+            jar = new File(System.getProperty("user.home"), ".minecraft/versions/26.4/26.4.jar");
+        }
+        if (!jar.isFile()) {
+            return null;
+        }
+        Map<String, String> found = new HashMap<>();
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar)) {
+            for (String name : INCLUDES.keySet()) {
+                ZipEntry entry = zip.getEntry("assets/minecraft/shaders/include/" + name);
+                if (entry == null) {
+                    return null;
+                }
+                try (InputStream in = zip.getInputStream(entry)) {
+                    found.put(name, new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                }
+            }
+        }
+        return found;
+    }
+
+    private static String inline(String source, Map<String, String> includes) {
+        Matcher m = INCLUDE.matcher(source);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            String body = includes.get(m.group(1));
+            if (body == null) {
+                throw new AssertionError("no stub for include " + m.group(1));
+            }
+            m.appendReplacement(out, Matcher.quoteReplacement(body));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    private static String validator() {
+        for (String dir : List.of("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin")) {
+            File f = new File(dir, "glslangValidator");
+            if (f.canExecute()) {
+                return f.getPath();
+            }
+        }
+        return null;
+    }
+
+    private static void compile(Path dir, String name, String stage, String source, List<String> defines) throws Exception {
+        compile(dir, name, stage, source, defines, INCLUDES, "stub");
+        Map<String, String> real = clientIncludes();
+        if (real != null) {
+            compile(dir, name, stage, source, defines, real, "client");
+        }
+    }
+
+    private static void compile(Path dir, String name, String stage, String source, List<String> defines,
+                                Map<String, String> includes, String kind) throws Exception {
+        String tool = validator();
+        assumeTrue(tool != null, "glslangValidator is not installed; shaders not compiled");
+        String suffix = defines.isEmpty() ? "plain" : String.join("_", defines);
+        Path file = dir.resolve(name + "-" + kind + "-" + suffix + "." + stage);
+        StringBuilder defined = new StringBuilder();
+        defines.forEach(d -> defined.append("#define ").append(d).append('\n'));
+        String body = inline(source, includes);
+        int afterExtension = body.indexOf('\n', body.indexOf("#extension")) + 1;
+        Files.writeString(file, body.substring(0, afterExtension) + defined + body.substring(afterExtension));
+        List<String> command = new ArrayList<>(List.of(tool, file.toString()));
+        Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
+        String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(p.waitFor(60, TimeUnit.SECONDS), "glslang did not finish");
+        assertEquals(0, p.exitValue(), name + " " + defines + " does not compile with " + kind + " includes:\n" + output);
+    }
+
+    @Test
+    void shadersCompileWithEveryVariantTheGameUses(@TempDir Path dir) throws Exception {
+        String text = OverlayShaders.textVsh(OVERLAY);
+        compile(dir, "text", "vert", text, List.of());
+        compile(dir, "text", "vert", text, List.of("AFFECTED_BY_FOG_AND_LIGHT"));
+        String item = OverlayShaders.itemVsh(OVERLAY);
+        compile(dir, "item", "vert", item, List.of());
+        compile(dir, "item", "vert", item, List.of("GLINT"));
+        compile(dir, "item", "vert", item, List.of("GLINT", "GLINT_SPECIAL"));
+        compile(dir, "item", "vert", item, List.of("OIT_ALPHA_ONLY"));
+        compile(dir, "position_tex_color", "vert", OverlayShaders.positionTexColorVsh(), List.of());
+        compile(dir, "position_tex_color", "frag", OverlayShaders.positionTexColorFsh(), List.of());
+    }
+
+    @Test
+    void positionTexColorHalvesLink() {
+        // The game links the two halves by location: every output the vertex half writes is read.
+        String vsh = OverlayShaders.positionTexColorVsh();
+        String fsh = OverlayShaders.positionTexColorFsh();
+        Pattern out = Pattern.compile("layout\\(location = (\\d)\\) (?:flat )?out (\\w+) (\\w+);");
+        Matcher m = out.matcher(vsh);
+        int count = 0;
+        while (m.find()) {
+            count++;
+            String in = "layout(location = " + m.group(1) + ") " + (vsh.substring(m.start(), m.end()).contains("flat") ? "flat " : "")
+                    + "in " + m.group(2) + " " + m.group(3) + ";";
+            assertTrue(fsh.contains(in), "fragment half lacks " + in);
+        }
+        assertEquals(5, count);
+    }
+}

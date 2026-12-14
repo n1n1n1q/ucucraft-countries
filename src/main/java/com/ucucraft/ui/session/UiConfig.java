@@ -51,7 +51,8 @@ public record UiConfig(
      *
      * @param textPixel    blocks per font pixel of a text display at scale 1
      * @param spaceAdvance width of a space in the font, which sets a background-only rectangle's size
-     * @param itemUnit     blocks an item covers at scale 1 in the FIXED (item frame) transform
+     * @param itemUnit     blocks an item covers at scale 1 in the GUI (inventory) transform, which
+     *                     sizes flat items and blocks alike
      * @param itemFlip     turn items half a turn, for packs whose models face the other way
      * @param layerDepth   panel pixels between stacked layers
      * @param textShift    font pixels the client shifts text right of its anchor
@@ -61,7 +62,7 @@ public record UiConfig(
                               double layerDepth, double textShift, double itemDepth) {
 
         public static Calibration defaults() {
-            return new Calibration(0.025, 4, 0.5, false, 0.06, 1.0, 0.08);
+            return new Calibration(0.025, 4, 1.0, false, 0.06, 1.0, 0.08);
         }
     }
 

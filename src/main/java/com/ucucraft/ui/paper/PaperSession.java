@@ -30,8 +30,11 @@ import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 import com.ucucraft.ui.core.Patch;
+import com.ucucraft.ui.core.Theme;
+import com.ucucraft.ui.pack.OverlayShaders;
 import com.ucucraft.ui.session.Host;
 import com.ucucraft.ui.session.Interrupt;
+import com.ucucraft.ui.session.Overlay;
 import com.ucucraft.ui.session.PanelPose;
 import com.ucucraft.ui.session.UiConfig;
 import com.ucucraft.ui.session.UiSession;
@@ -67,7 +70,13 @@ final class PaperSession implements Host {
     final UiConfig config;
     final UiSession session;
     final EntitySurface surface;
+    /** Drawn on the player's screen through the overlay pack rather than hanging in the world. */
+    final boolean overlay;
     private final NamespacedKey fovKey;
+    private final NamespacedKey cameraKey;
+    private Overlay.Reference reference;
+    private double overlayScale = 1;
+    private boolean adjusting;
     final Queue<Component> deferredChat = new ConcurrentLinkedQueue<>();
 
     private ItemDisplay seat;
@@ -91,6 +100,8 @@ final class PaperSession implements Host {
         this.surface = new EntitySurface(ui, player, config);
         this.session = new UiSession(config, this, texts);
         this.fovKey = new NamespacedKey(ui.plugin(), "ui_fov_level");
+        this.cameraKey = new NamespacedKey(ui.plugin(), "ui_camera_distance");
+        this.overlay = ui.overlayReady(player);
     }
 
     // ---- Host ----
@@ -117,6 +128,9 @@ final class PaperSession implements Host {
         maskEffects();
         levelFov();
         hideHands();
+        if (overlay) {
+            holdCamera();
+        }
         anchorIn = 2;
         return true;
     }
@@ -152,6 +166,7 @@ final class PaperSession implements Host {
             restoreFlight();
             unmaskEffects();
             removeFovLevel();
+            releaseCamera();
             if (handsHidden && player.isOnline()) {
                 player.updateInventory();
             }
@@ -239,6 +254,10 @@ final class PaperSession implements Host {
 
     /** Hangs the panel once the seat has settled, then draws it. */
     private void anchor() {
+        if (overlay) {
+            anchorOverlay();
+            return;
+        }
         Location eye = player.getEyeLocation();
         Viewport.Fit fit = config.fit().scaled(ui.scaleOf(player));
         PanelPose pose = PanelPose.create(eye.getX(), eye.getY(), eye.getZ(), eye.getYaw(), eye.getPitch(), fit,
@@ -250,6 +269,68 @@ final class PaperSession implements Host {
                     config.panelWidth(), config.panelHeight(), MAX_PITCH);
         }
         surface.pose(player.getWorld(), pose);
+        spawnClickBox(eye);
+        session.anchored();
+    }
+
+    /**
+     * Puts the panel on the screen: moves the seat so the camera carries the overlay flag (the
+     * pack then hides the crosshair and hotbar), notes the view the cursor starts from, and
+     * stands the panel's entities at the eye.
+     */
+    private void anchorOverlay() {
+        if (ui.overlayPacks().settings().hideHud()) {
+            flagCamera();
+        }
+        Location eye = player.getEyeLocation();
+        reference = Overlay.reference(eye.getYaw(), eye.getPitch());
+        overlayScale = ui.scaleOf(player);
+        PanelPose flat = PanelPose.flat(config.panelWidth(), config.panelHeight(),
+                Overlay.unit(config.panelHeight(), overlayScale));
+        surface.overlay(eye, flat);
+        Theme theme = config.theme();
+        surface.decorate(reference, theme.color("backdrop"), theme.color("surface-sunken"), theme.color("text"));
+        spawnClickBox(eye);
+        session.anchored();
+    }
+
+    /** Moves the seat by under 1/32 of a block on each axis so the eye sits on the flagged fraction. */
+    private void flagCamera() {
+        Location eye = player.getEyeLocation();
+        double dx = OverlayShaders.flagged(eye.getX()) - eye.getX();
+        double dy = OverlayShaders.flagged(eye.getY()) - eye.getY();
+        double dz = OverlayShaders.flagged(eye.getZ()) - eye.getZ();
+        Location to = seat.getLocation().add(dx, dy, dz);
+        adjusting = true;
+        try {
+            // Teleports keep passengers since 1.21.10; seat the player again should one not.
+            seat.teleport(to);
+            if (player.getVehicle() != seat) {
+                seat.addPassenger(player);
+            }
+        } finally {
+            adjusting = false;
+        }
+    }
+
+    /** Third person would move the camera off the eye the overlay is placed for. */
+    private void holdCamera() {
+        AttributeInstance distance = player.getAttribute(Attribute.CAMERA_DISTANCE);
+        if (distance == null) {
+            return;
+        }
+        distance.removeModifier(cameraKey);
+        distance.addTransientModifier(new AttributeModifier(cameraKey, -1, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+    }
+
+    private void releaseCamera() {
+        AttributeInstance distance = player.getAttribute(Attribute.CAMERA_DISTANCE);
+        if (distance != null) {
+            distance.removeModifier(cameraKey);
+        }
+    }
+
+    private void spawnClickBox(Location eye) {
         Location boxAt = eye.clone().subtract(0, CLICK_BOX / 2, 0);
         boxAt.setPitch(0);
         clickBox = player.getWorld().spawn(boxAt, Interaction.class, e -> {
@@ -259,7 +340,6 @@ final class PaperSession implements Host {
             e.setResponsive(false);
         });
         player.showEntity(ui.plugin(), clickBox);
-        session.anchored();
     }
 
     /** Distance to the first block between the eye and the panel's centre or corners, minus a margin. */
@@ -306,7 +386,10 @@ final class PaperSession implements Host {
         PanelPose pose = surface.pose();
         if (pose != null) {
             Location eye = player.getEyeLocation();
-            float[] at = pose.pointer(eye.getX(), eye.getY(), eye.getZ(), eye.getYaw(), eye.getPitch());
+            float[] at = overlay
+                    ? ui.overlayPacks().overlay().pointer(reference, eye.getYaw(), eye.getPitch(),
+                    pose.width(), pose.height(), overlayScale)
+                    : pose.pointer(eye.getX(), eye.getY(), eye.getZ(), eye.getYaw(), eye.getPitch());
             if (at == null || at[0] < -pose.width() * 0.25 || at[0] > pose.width() * 1.25
                     || at[1] < -pose.height() * 0.25 || at[1] > pose.height() * 1.25) {
                 session.pointerLost();
@@ -379,8 +462,9 @@ final class PaperSession implements Host {
         return true;
     }
 
+    /** Leaving the seat or moving it on purpose: teleports and dismounts then are the session's own. */
     boolean releasing() {
-        return releasing;
+        return releasing || adjusting;
     }
 
     boolean isSeat(org.bukkit.entity.Entity entity) {

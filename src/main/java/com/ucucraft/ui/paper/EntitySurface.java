@@ -1,6 +1,8 @@
 package com.ucucraft.ui.paper;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.bukkit.Color;
@@ -22,8 +24,10 @@ import com.ucucraft.ui.core.DrawOp.RectOp;
 import com.ucucraft.ui.core.DrawOp.TextOp;
 import com.ucucraft.ui.core.Label;
 import com.ucucraft.ui.core.Patch;
+import com.ucucraft.ui.core.Rect;
 import com.ucucraft.ui.session.EntityGeometry;
 import com.ucucraft.ui.session.EntityGeometry.Placement;
+import com.ucucraft.ui.session.Overlay;
 import com.ucucraft.ui.session.PanelPose;
 import com.ucucraft.ui.session.UiConfig;
 
@@ -38,13 +42,19 @@ final class EntitySurface {
 
     private static final Component SPACE = Component.text(" ");
     private static final int NO_WRAP = 4096;
+    /** Half the backdrop's size in overlay units: past the window's edge up to 32:9 at any safe area. */
+    private static final double BACKDROP = 8_000;
 
     private final PaperUi ui;
     private final Player viewer;
     private final UiConfig config;
     private final Map<String, Display> entities = new HashMap<>();
+    /** Overlay-only entities outside the frame: the backdrop and the cursor. */
+    private final List<Display> extras = new ArrayList<>();
     private PanelPose pose;
     private Location anchor;
+    /** Added to every placement: the overlay's panel band, or nothing in the world. */
+    private double[] offset = {0, 0, 0};
 
     EntitySurface(PaperUi ui, Player viewer, UiConfig config) {
         this.ui = ui;
@@ -56,6 +66,61 @@ final class EntitySurface {
         this.pose = pose;
         double[] c = pose.center();
         this.anchor = new Location(world, c[0], c[1], c[2], pose.entityYaw(), pose.entityPitch());
+        this.offset = new double[]{0, 0, 0};
+    }
+
+    /**
+     * Draws on the viewer's screen: entities stand unrotated at the eye, and the pack's shaders
+     * read their place from where the transformation puts them ({@link Overlay}).
+     */
+    void overlay(Location eye, PanelPose flat) {
+        this.pose = flat;
+        this.anchor = new Location(eye.getWorld(), eye.getX(), eye.getY(), eye.getZ(), 0f, 0f);
+        this.offset = new double[]{0, Overlay.PANEL_BAND, 0};
+    }
+
+    /** The overlay's backdrop over the whole window and the cursor that follows the view. */
+    void decorate(Overlay.Reference ref, int backdrop, int cursorEdge, int cursorFill) {
+        if (anchor == null || pose == null) {
+            return;
+        }
+        double u = pose.unit();
+        float cx = pose.width() / 2f;
+        float cy = pose.height() / 2f;
+        float big = (float) (BACKDROP / u);
+        RectOp shade = new RectOp("backdrop", new Rect(cx - big, cy - big, 2 * big, 2 * big), backdrop, 0, 0);
+        Placement p = EntityGeometry.rect(pose, shade, config.calibration());
+        extras.add(spawnRect(shade, new Placement(p.tx(), (float) (p.ty() + Overlay.PANEL_BAND),
+                (float) -Overlay.DEPTH_CLAMP, 0f, p.sx(), p.sy(), 1f)));
+        double[] t = ref.translation();
+        float[][] cursor = {{9f, 0f}, {5f, 4f}};
+        int[] colors = {cursorEdge, cursorFill};
+        for (int i = 0; i < cursor.length; i++) {
+            float size = cursor[i][0];
+            RectOp op = new RectOp("cursor-" + i, new Rect(cx - size / 2, cy - size / 2, size, size), colors[i], 0, 45);
+            Placement c = EntityGeometry.rect(pose, op, config.calibration());
+            extras.add(spawnRect(op, new Placement((float) (c.tx() + t[0]), (float) (c.ty() + t[1]),
+                    (float) (cursor[i][1] + t[2]), c.rotZ(), c.sx(), c.sy(), 1f)));
+        }
+    }
+
+    private Display spawnRect(RectOp op, Placement placement) {
+        TextDisplay entity = anchor.getWorld().spawn(anchor, TextDisplay.class, e -> {
+            ui.tag(e, viewer, op.key());
+            e.setBillboard(Display.Billboard.FIXED);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setShadowRadius(0);
+            e.setShadowStrength(0);
+            e.setViewRange(0.5f);
+            e.setLineWidth(NO_WRAP);
+            e.setDefaultBackground(false);
+            e.setSeeThrough(false);
+            e.text(SPACE);
+            e.setBackgroundColor(Color.fromARGB(op.argb()));
+            transform(e, placement, false);
+        });
+        viewer.showEntity(ui.plugin(), entity);
+        return entity;
     }
 
     PanelPose pose() {
@@ -68,7 +133,7 @@ final class EntitySurface {
 
     boolean owns(Entity entity) {
         String key = ui.keyOf(entity);
-        return key != null && entities.get(key) == entity;
+        return key != null && (entities.get(key) == entity || extras.contains(entity));
     }
 
     void apply(Patch patch) {
@@ -105,6 +170,16 @@ final class EntitySurface {
             }
         }
         entities.clear();
+        for (Display entity : extras) {
+            if (entity.isValid()) {
+                entity.remove();
+            }
+        }
+        extras.clear();
+    }
+
+    int extras() {
+        return extras.size();
     }
 
     private Display spawn(DrawOp op) {
@@ -125,7 +200,7 @@ final class EntitySurface {
                 text.setTextOpacity((byte) -1);
             }
             if (e instanceof ItemDisplay item) {
-                item.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+                item.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI);
             }
             update(e, op, false);
         });
@@ -139,7 +214,7 @@ final class EntitySurface {
                 TextDisplay text = (TextDisplay) entity;
                 text.text(SPACE);
                 text.setBackgroundColor(Color.fromARGB(rect.argb()));
-                transform(entity, EntityGeometry.rect(pose, rect, config.calibration()), false);
+                place(entity, EntityGeometry.rect(pose, rect, config.calibration()), false);
             }
             case TextOp textOp -> {
                 TextDisplay text = (TextDisplay) entity;
@@ -151,7 +226,7 @@ final class EntitySurface {
                     case CENTER -> TextDisplay.TextAlignment.CENTER;
                     case RIGHT -> TextDisplay.TextAlignment.RIGHT;
                 });
-                transform(entity, EntityGeometry.text(pose, textOp, config.calibration()), false);
+                place(entity, EntityGeometry.text(pose, textOp, config.calibration()), false);
             }
             case ItemOp itemOp -> {
                 ItemDisplay item = (ItemDisplay) entity;
@@ -160,13 +235,18 @@ final class EntitySurface {
                 if (shown == null || !shown.isSimilar(stack) || shown.getAmount() != stack.getAmount()) {
                     item.setItemStack(stack);
                 }
-                transform(entity, EntityGeometry.item(pose, itemOp, config.calibration()),
+                place(entity, EntityGeometry.item(pose, itemOp, config.calibration()),
                         config.calibration().itemFlip());
             }
         }
         if (animate && config.animationTicks() > 0) {
             entity.setInterpolationDelay(0);
         }
+    }
+
+    private void place(Display entity, Placement p, boolean flipY) {
+        transform(entity, new Placement((float) (p.tx() + offset[0]), (float) (p.ty() + offset[1]),
+                (float) (p.tz() + offset[2]), p.rotZ(), p.sx(), p.sy(), p.sz()), flipY);
     }
 
     private static void transform(Display entity, Placement p, boolean flipY) {

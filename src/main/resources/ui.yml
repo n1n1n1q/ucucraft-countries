@@ -1,4 +1,4 @@
-# Countries menus: a panel drawn with display entities in front of the player.
+# Countries menus: a panel drawn with display entities, on the screen (overlay pack) or in the world.
 # Reload with /countryadmin reload. Changes apply to menus opened afterwards.
 # Full reference: docs/UI.md
 
@@ -39,6 +39,28 @@ view:
   hide-hands: true
   # Keep the field of view steady against speed and slowness while the menu is open.
   level-fov: true
+
+# Menus as a screen overlay. Players get a small resource pack when they join, offered
+# alongside any other packs. With it loaded, menus are drawn fixed on their screen over the
+# world, with a cursor that follows the mouse; without it (declined, failed, disabled) menus
+# hang in the world in front of them as before. The pack is built from view.safe-area, the
+# panel size and pointer-reach, so changing those (or this section) needs a server restart.
+overlay:
+  enabled: true
+  # Degrees the view turns to move the cursor from the panel's centre to its top edge.
+  pointer-reach: 14
+  # Hide the crosshair and hotbar while a menu is open. Moves the seat by under 1/32 block.
+  hide-hud: true
+  pack:
+    # Where players download the pack. Leave empty to serve it from this server on `port`
+    # (open that TCP port to players). With a URL, upload the pack /countryadmin uitest names.
+    url: ""
+    # Host name or address in the served pack's address. Empty uses the one players joined with.
+    host: ""
+    # Address and TCP port the built-in pack server listens on. Empty bind is every address.
+    bind: ""
+    port: 8103
+    prompt: "Countries menus: draws them on your screen instead of in the world."
 
 input:
   # Movement keys (map panning) repeat after this many ticks held, then every few ticks.
@@ -86,7 +108,7 @@ theme:
 calibration:
   text-pixel: 0.025
   space-advance: 4
-  item-unit: 0.5
+  gui-item-unit: 1.0
   item-flip: false
   layer-depth: 0.06
   text-shift: 1.0

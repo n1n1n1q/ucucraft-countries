@@ -66,6 +66,7 @@ final class MenuSelfTest {
             drawAll(viewer);
         }
         audit();
+        detail(menus.paper().overlayStatus(sender instanceof Player p ? p : null));
         if (live && sender instanceof Player player) {
             liveScenario(player);
         } else {

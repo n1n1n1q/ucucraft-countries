@@ -1,15 +1,49 @@
 # Menus
 
-`/country` opens the Charter Hall as a panel floating in front of the player. The panel is
-built from display entities that only that player can see, so it needs no resource pack, no
-datapack and no client mod. The treasury is still an ordinary chest, because it holds real
-items.
+`/country` opens the Charter Hall. Players who loaded the small overlay pack the server offers
+when they join see it fixed on their screen, over the world, with a cursor that follows the
+mouse. Everyone else sees the same panel floating in front of them in the world. Both are built
+from display entities that only that player can see; no datapack or client mod is needed. The
+treasury is still an ordinary chest, because it holds real items.
+
+## Screen overlay
+
+The overlay pack replaces three of the 26.4 client's core vertex shaders and one fragment
+shader. Nothing else in the game changes: other text, items and the HUD draw as before.
+
+- `text.vsh` and `item.vsh` recognise the menu's vertices by where they are. Every menu entity
+  stands at the viewer's eye, and its transformation lifts it 100,000 blocks up (the cursor:
+  200,000). Nothing real is ever drawn that high above a camera, so the shader cannot mistake
+  world geometry for the menu. Those vertices are drawn in screen space instead: the panel is
+  fitted into `view.safe-area` for the actual window shape, in front of the world, without fog
+  or lighting.
+- The cursor carries the view direction the menu opened with. The shader draws it where the
+  current view meets a plane in front of that direction, so it moves with the mouse every
+  frame, with no server round trip. The server does the same sum with the player's rotation to
+  know what is hovered and clicked (`Overlay`, mirrored by the tests).
+- `position_tex_color` hides the crosshair and the hotbar while a menu is open. It knows from
+  the camera position: the seat is moved by under 1/32 of a block so the eye sits on a block
+  fraction no standing player has.
+- Third person is held at the eye (`camera_distance` set to 0) while the menu is open.
+
+The pack is served by the plugin itself on `overlay.pack.port` (8103). Open that TCP port to
+players, or upload the pack elsewhere and set `overlay.pack.url`. It is offered with any other
+plugin's packs, not instead of them, and players may decline it. Then, or when it fails to
+download, menus float in the world as before. Losing the pack while a menu is open closes the
+menu. `/countryadmin uitest` prints the pack's hash, where it is served from, and the sender's
+status.
+
+The pack targets resource pack format 104 (26.4). Another pack that replaces `core/text.vsh`,
+`core/item.vsh` or `core/position_tex_color` and loads above it turns the overlay off for that
+player: menus are then invisible, so leave such packs below this one or disable
+`overlay.enabled`. The shaders are built from `view.safe-area`, the panel size and
+`overlay.pointer-reach`. Changing those, or anything under `overlay:`, needs a restart.
 
 ## Controls
 
 | Input | Effect |
 | --- | --- |
-| Look | Moves the cursor. The thing under the crosshair lights up and the status bar shows what it does. |
+| Mouse | Moves the cursor (the diamond on the screen overlay, the crosshair on the floating panel). The thing under it lights up and the status bar shows what it does. |
 | Left or right click | Presses the highlighted button. |
 | Scroll wheel | Scrolls the list under the cursor, or the screen itself. The hotbar does not change. |
 | W A S D | Moves the land map. Held keys repeat. |
@@ -104,7 +138,8 @@ drawn behind it, in every hover state.
 ### Calibration
 
 The entity transformations assume the vanilla font (a space is 4 pixels and a line is 10) and
-vanilla item models. A resource pack that changes either can make backgrounds and text drift
+vanilla item models, drawn with the inventory (GUI) transform so flat items and blocks are the
+same size (`gui-item-unit`; the old `item-unit` key is no longer read). A resource pack that changes either can make backgrounds and text drift
 apart. Change the `calibration:` values in that case, then confirm the result with
 `/countryadmin uitest live`.
 
@@ -118,7 +153,8 @@ apart. Change the `calibration:` values in that case, then confirm the result wi
   map recolours cells in place and spawns nothing.
 - Redraws happen only when something changed: input, a result arriving or expiring, or a
   screen's refresh interval (the land map refreshes every second, other screens every two).
-  An idle open menu costs one ray–plane intersection per tick.
+  An idle open menu costs one ray–plane intersection per tick. On the overlay the cursor is
+  moved by the client's shader every frame and costs the server nothing.
 - Colour and position changes fade on the client over `panel.animation-ticks`, which costs the
   server nothing.
 
@@ -133,6 +169,19 @@ apart. Change the `calibration:` values in that case, then confirm the result wi
   FOV 60–110, and that the largest player size (1.5) still stays on screen. It also checks that looking at any panel pixel puts the
   cursor on that pixel, that the entity rotation matches the panel frame, that rectangles cover
   exactly their bounds, and that FOV levelling works.
+- **OverlayTest**: the overlay end to end, without a client. Draw ops go through the same
+  entity placement the server sends, then through a Java copy of the overlay vertex shader.
+  They must land where the layout put them (within a thousandth of the window, with float
+  maths and the eye slightly off), fill the safe area without stretching on window shapes
+  from 5:4 to 32:9, stack in layer order in front of the world with either depth convention,
+  and put the cursor exactly over the pixel the server says is pointed at. It also checks that
+  100,000 random world positions are never taken for the overlay, and that the camera flag is
+  close and rarely set by chance.
+- **OverlayPackTest**: the pack's files and stable hash. With `glslangValidator` installed, it
+  compiles every shader in every variant the game uses, against stand-in includes and, when a
+  26.4 client jar is on the machine, against the client's own.
+- **PackServerTest**: the pack server serves the pack and nothing else, and connections that
+  send nothing or too much cannot block downloads.
 - **UiSessionTest**: inventory pause and resume, dialogs (also with an inventory opened during
   them), confirmations blocking the screen behind, effect remasking, closing on damage,
   teleport, death and every other close reason, click cooldown and disabled buttons. A fuzzer
@@ -163,6 +212,13 @@ On a live server:
   checks the menu state, that the entities match the frame, and that the seat and every entity
   are gone at the end.
 - `/countryadmin uitest purge` removes leftover menu entities.
+- `/countryadmin uitest open <player> [hub|land|countries]` opens a player's menu from the
+  console and prints their overlay status. `/countryadmin uitest look <player> <yaw> <pitch>`
+  turns their view by that many degrees, as the mouse would, and prints what is hovered.
+
+The overlay was checked in a 26.4 client (Vulkan, macOS): the panel stays fixed while the view
+turns, the cursor and the hover agree, the backdrop covers the window, crosshair and hotbar are
+hidden, and icons and the land map draw at their layout sizes.
 
 ## Code map
 
@@ -170,7 +226,8 @@ On a live server:
 | --- | --- |
 | `com.ucucraft.ui.core` | Node tree (`Box`, `Label`, `Paragraph`, `Icon`, `Shape`, `Spacer`), `Layout`, draw ops, `Patch` diff, `Theme`, `FontMetrics`. No Bukkit. |
 | `com.ucucraft.ui.session` | `UiSession` (screen stack, modal, results, interruptions), `Screen`, `Kit` widgets, `UiConfig`, viewport and panel maths. No Bukkit. |
-| `com.ucucraft.ui.paper` | Paper host: entities, seat, click box, input and event listener, effect masking, prompts, `ui.yml` loader, icon resolver. |
+| `com.ucucraft.ui.pack` | The overlay pack: its shaders (`OverlayShaders`), the zip (`OverlayPack`), the HTTP server (`PackServer`). No Bukkit. |
+| `com.ucucraft.ui.paper` | Paper host: entities, seat, click box, input and event listener, effect masking, prompts, `ui.yml` loader, icon resolver, overlay pack offers (`OverlayPacks`). |
 | `com.ucucraft.ui.lint`, `com.ucucraft.ui.preview` | `VisualLint`, `HudModel`, the PNG `Rasterizer`. |
 | `com.ucucraft.countries.menu.screen` | The country screens. They read only `MenuData`. |
 | `com.ucucraft.countries.menu` | `Menus` (entry points), `LiveMenuData`, the treasury chest, `MenuSelfTest`. |

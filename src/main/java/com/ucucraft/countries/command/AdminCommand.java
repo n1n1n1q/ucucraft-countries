@@ -7,6 +7,7 @@ import java.util.List;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import com.ucucraft.countries.Services;
@@ -172,6 +173,35 @@ public final class AdminCommand implements TabExecutor {
             sender.sendMessage(net.kyori.adventure.text.Component.text("Removed " + removed + " leftover menu entities."));
             return;
         }
+        if (args.length > 2 && ("open".equalsIgnoreCase(args[1]) || "look".equalsIgnoreCase(args[1]))) {
+            Player target = services.plugin.getServer().getPlayerExact(args[2]);
+            if (target == null) {
+                sender.sendMessage(net.kyori.adventure.text.Component.text("No player " + args[2] + " online."));
+                return;
+            }
+            if ("open".equalsIgnoreCase(args[1])) {
+                switch (args.length > 3 ? args[3].toLowerCase(java.util.Locale.ROOT) : "hub") {
+                    case "land" -> services.menus.land(target);
+                    case "countries" -> services.menus.registry(target);
+                    default -> services.menus.hub(target);
+                }
+                sender.sendMessage(net.kyori.adventure.text.Component.text(
+                        services.menus.paper().overlayStatus(target)));
+                return;
+            }
+            // Turns the player's view, as their mouse would: checks the overlay's cursor from the console.
+            try {
+                float yaw = args.length > 3 ? Float.parseFloat(args[3]) : 0;
+                float pitch = args.length > 4 ? Float.parseFloat(args[4]) : 0;
+                target.setRotation(target.getLocation().getYaw() + yaw, target.getLocation().getPitch() + pitch);
+                var menu = services.menus.paper().session(target);
+                sender.sendMessage(net.kyori.adventure.text.Component.text("looking at " + target.getLocation().getYaw()
+                        + " / " + target.getLocation().getPitch() + (menu == null ? ", no menu" : ", hovering " + menu.hovered())));
+            } catch (NumberFormatException e) {
+                sender.sendMessage(net.kyori.adventure.text.Component.text("uitest look <player> <yaw> <pitch>: turns by degrees"));
+            }
+            return;
+        }
         services.menus.selfTest(sender, args.length > 1 && "live".equalsIgnoreCase(args[1]));
     }
 
@@ -210,7 +240,11 @@ public final class AdminCommand implements TabExecutor {
             return List.of("complete", "revoke", "setera", "setpath", "reload", "uitest");
         }
         if (args.length == 2 && "uitest".equalsIgnoreCase(args[0])) {
-            return List.of("live", "purge");
+            return List.of("live", "purge", "open", "look");
+        }
+        if (args.length == 3 && "uitest".equalsIgnoreCase(args[0])
+                && ("open".equalsIgnoreCase(args[1]) || "look".equalsIgnoreCase(args[1]))) {
+            return null;
         }
         if (args.length < 2 || "reload".equalsIgnoreCase(args[0]) || "uitest".equalsIgnoreCase(args[0])) {
             return List.of();

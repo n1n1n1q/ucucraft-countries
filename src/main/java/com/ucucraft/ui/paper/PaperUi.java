@@ -19,6 +19,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import com.ucucraft.ui.session.Interrupt;
+import com.ucucraft.ui.session.Overlay;
 import com.ucucraft.ui.session.Screen;
 import com.ucucraft.ui.session.UiConfig;
 import com.ucucraft.ui.session.UiSession;
@@ -51,18 +52,29 @@ public final class PaperUi {
     private final Map<UUID, PaperSession> sessions = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Long> lastHurt = new HashMap<>();
     private final Icons icons = new Icons();
+    private final OverlayPacks overlay;
     private UiConfig config;
     private PromptTexts texts = new PromptTexts(Component.text("Confirm"), Component.text("Cancel"));
     private BukkitTask task;
     private long now;
 
     public PaperUi(Plugin plugin, UiConfig config) {
+        this(plugin, config, OverlaySettings.defaults().withEnabled(false));
+    }
+
+    /**
+     * @param overlay how menus are drawn on players' screens; fixed until the plugin restarts,
+     *                because players' packs were built from it
+     */
+    public PaperUi(Plugin plugin, UiConfig config, OverlaySettings overlay) {
         this.plugin = plugin;
         this.config = config;
         this.ownerTag = new NamespacedKey(plugin, "ui_owner");
         this.keyTag = new NamespacedKey(plugin, "ui_key");
         this.scaleTag = new NamespacedKey(plugin, "ui_scale");
         plugin.getServer().getPluginManager().registerEvents(new UiListener(this), plugin);
+        this.overlay = new OverlayPacks(this, plugin, overlay,
+                new Overlay(config.safe(), config.panelAspect(), overlay.reachDeg()));
         this.task = plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         int purged = purgeStrays();
         if (purged > 0) {
@@ -80,6 +92,36 @@ public final class PaperUi {
 
     public Icons icons() {
         return icons;
+    }
+
+    OverlayPacks overlayPacks() {
+        return overlay;
+    }
+
+    /** Whether this player's menus are drawn on their screen rather than in the world. */
+    public boolean overlayReady(Player player) {
+        return overlay.ready(player);
+    }
+
+    /** A line about the overlay for admins: whether it is offered, from where, and this player's state. */
+    public String overlayStatus(Player player) {
+        if (!overlay.offered()) {
+            return overlay.settings().enabled() ? "overlay enabled but no pack address (see ui.yml overlay.pack)"
+                    : "overlay disabled";
+        }
+        String where = overlay.server() != null ? "served on port " + overlay.server().port()
+                + " (" + overlay.server().served() + " downloads)" : "from " + overlay.settings().url();
+        String state = player == null ? ""
+                : ", " + player.getName() + ": " + overlay.status(player) + " -> " + overlay.url(player);
+        return "overlay pack " + overlay.pack().sha1().substring(0, 12) + " " + where + state;
+    }
+
+    /** The overlay pack's state changed for a player: a screen menu without its pack would be invisible. */
+    void packChanged(Player player) {
+        PaperSession session = paperSession(player);
+        if (session != null && session.overlay && !overlay.ready(player)) {
+            session.session.close(Interrupt.USER);
+        }
     }
 
     /** New settings apply to menus opened from now on. */
@@ -246,6 +288,7 @@ public final class PaperUi {
             task.cancel();
             task = null;
         }
+        overlay.close();
         purgeStrays();
     }
 

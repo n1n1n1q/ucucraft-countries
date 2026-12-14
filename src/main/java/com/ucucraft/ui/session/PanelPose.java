@@ -61,6 +61,18 @@ public final class PanelPose {
                 fit.unit(panelHeight), panelWidth, panelHeight, fit.distance());
     }
 
+    /**
+     * A panel in its own frame, centred on the origin with x right, y up and z toward the
+     * viewer, for the screen overlay: entities stand unrotated and their transformations carry
+     * the overlay's coordinates ({@link Overlay}).
+     *
+     * @param unit overlay units per panel pixel
+     */
+    public static PanelPose flat(int panelWidth, int panelHeight, double unit) {
+        return new PanelPose(new double[]{0, 0, 1}, new double[]{0, 0, 0}, new double[]{1, 0, 0},
+                new double[]{0, 1, 0}, new double[]{0, 0, 1}, 0f, 0f, unit, panelWidth, panelHeight, 0);
+    }
+
     /** Unit vector of a view direction. */
     public static double[] direction(double yawRad, double pitchRad) {
         return new double[]{-Math.sin(yawRad) * Math.cos(pitchRad), -Math.sin(pitchRad), Math.cos(yawRad) * Math.cos(pitchRad)};

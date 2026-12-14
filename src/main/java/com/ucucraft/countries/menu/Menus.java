@@ -23,6 +23,7 @@ import com.ucucraft.countries.menu.screen.LandScreen;
 import com.ucucraft.countries.menu.view.MenuContext;
 import com.ucucraft.countries.menu.view.MenuData;
 import com.ucucraft.countries.model.Country;
+import com.ucucraft.ui.paper.OverlaySettings;
 import com.ucucraft.ui.paper.PaperUi;
 import com.ucucraft.ui.paper.UiConfigLoader;
 import com.ucucraft.ui.session.Kit;
@@ -87,7 +88,9 @@ public final class Menus implements Listener {
             }
         };
         this.treasury = new TreasuryMenu(this);
-        this.paper = new PaperUi(services.plugin, loadConfig());
+        UiConfig config = loadConfig();
+        this.paper = new PaperUi(services.plugin, config, OverlaySettings.load(
+                YamlConfiguration.loadConfiguration(new File(services.plugin.getDataFolder(), "ui.yml"))));
         applyTexts();
         services.plugin.getServer().getPluginManager().registerEvents(this, services.plugin);
         services.plugin.getServer().getPluginManager().registerEvents(new ChestMenu.Clicks(services.plugin), services.plugin);

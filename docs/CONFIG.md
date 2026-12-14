@@ -341,8 +341,8 @@ menu:
 | --- | --- | --- |
 | `menu.map.pan-range` | `12` | How far the land map scrolls from the player, in chunks (0–64). Claims still need `claim.remote-radius`. |
 
-The look and behaviour of the menus (panel size, distance, controls, interruption rules,
-sounds, colours) live in `ui.yml`. Their text lives under the `ui-*` keys of
+The look and behaviour of the menus (screen overlay and its pack server, panel size,
+distance, controls, interruption rules, sounds, colours) live in `ui.yml`. Their text lives under the `ui-*` keys of
 `lang/<language>.yml`. Both are described in [UI.md](UI.md).
 
 ## Storage files

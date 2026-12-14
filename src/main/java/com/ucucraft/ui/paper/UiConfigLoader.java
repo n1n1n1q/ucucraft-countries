@@ -83,7 +83,7 @@ public final class UiConfigLoader {
         UiConfig.Calibration c = d.calibration();
         UiConfig.Calibration calibration = new UiConfig.Calibration(
                 cal.getDouble("text-pixel", c.textPixel()), cal.getInt("space-advance", c.spaceAdvance()),
-                cal.getDouble("item-unit", c.itemUnit()), cal.getBoolean("item-flip", c.itemFlip()),
+                cal.getDouble("gui-item-unit", c.itemUnit()), cal.getBoolean("item-flip", c.itemFlip()),
                 cal.getDouble("layer-depth", c.layerDepth()), cal.getDouble("text-shift", c.textShift()),
                 cal.getDouble("item-depth", c.itemDepth()));
 
