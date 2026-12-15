@@ -10,7 +10,9 @@ client mod is needed.
 The overlay pack replaces four of the 26.4 client's core vertex shaders and three fragment
 shaders. Nothing else in the game changes: other text, items and the HUD draw as before.
 
-- `text.vsh` and `item.vsh` recognise the menu's vertices by where they are. Every menu entity
+- `text.vsh`, `item.vsh` and `entity.vsh` recognise the menu's vertices by where they are
+  (`entity.vsh` because banners, heads and other items with a special model are drawn by the
+  entity pipeline even inside an item display). Every menu entity
   stands at the viewer's eye, and its transformation lifts it 100,000 blocks up (the cursor:
   200,000). Nothing real is ever drawn that high above a camera, so the shader cannot mistake
   world geometry for the menu. Those vertices are drawn in screen space instead: the panel is

@@ -14,6 +14,10 @@ import com.ucucraft.ui.session.Overlay;
  *       separate background shader). Overlay vertices are placed on the screen and skip the
  *       lightmap and fog.</li>
  *   <li>{@code item.vsh} draws item displays: menu icons.</li>
+ *   <li>{@code entity.vsh} draws items with a special model (banners, heads, shields, chests,
+ *       beds), which go through the entity pipeline even inside an item display. It places
+ *       overlay vertices on the screen exactly as {@code item.vsh} does, or flags and heads
+ *       would stay at the display entity's spot in the world.</li>
  *   <li>{@code entity} and {@code item} (both halves) also leave out whatever is drawn within
  *       {@link #HIDE_NEAR} blocks of the camera while a menu is open: the player's own arm,
  *       held item and, in third person, body, which would otherwise sway with every move of
@@ -293,8 +297,12 @@ public final class OverlayShaders {
                 """;
     }
 
-    /** The game's entity.vsh (every entity model, the first-person arm too), hiding what is near an open menu's camera. */
-    public static String entityVsh() {
+    /**
+     * The game's entity.vsh (every entity model, the first-person arm too, and items with a
+     * special model such as banners and heads): overlay vertices go on the screen, and what is
+     * near an open menu's camera is hidden.
+     */
+    public static String entityVsh(Overlay o) {
         return """
                 #version 330
                 #extension GL_ARB_separate_shader_objects : require
@@ -346,13 +354,15 @@ public final class OverlayShaders {
                 layout(location = 7) out vec2 texCoordGlint;
                 #endif
                 layout(location = 8) out float cuHide;
-                """ + nearFunction() + """
+                """ + overlayFunction(o) + nearFunction() + """
                 void main() {
-                    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
-                    cuHide = cu_near(Position) ? 1.0 : 0.0;
+                    vec4 cuClip;
+                    bool cu = cu_overlay(Position, cuClip);
+                    gl_Position = cu ? cuClip : ProjMat * ModelViewMat * vec4(Position, 1.0);
+                    cuHide = !cu && cu_near(Position) ? 1.0 : 0.0;
 
-                    sphericalVertexDistance = fog_spherical_distance(Position);
-                    cylindricalVertexDistance = fog_cylindrical_distance(Position);
+                    sphericalVertexDistance = cu ? -1.0e6 : fog_spherical_distance(Position);
+                    cylindricalVertexDistance = cu ? -1.0e6 : fog_cylindrical_distance(Position);
 
                 #ifdef PER_FACE_LIGHTING
                     vec2 light = minecraft_compute_light(Light0_Direction, Light1_Direction, Normal);
@@ -365,7 +375,7 @@ public final class OverlayShaders {
                 #endif
 
                 #if !defined(EMISSIVE) && !defined(OIT_ALPHA_ONLY)
-                    lightMapColor = sample_lightmap(Sampler2, UV2);
+                    lightMapColor = cu ? vec4(1.0) : sample_lightmap(Sampler2, UV2);
                 #endif
 
                 #if !defined(NO_OVERLAY) && !defined(OIT_ALPHA_ONLY)
