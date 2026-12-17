@@ -39,6 +39,10 @@ public final class AdminCommand implements TabExecutor {
             case "setpath" -> setPath(sender, args);
             case "reload" -> reload(sender);
             case "uitest" -> uiTest(sender, args);
+            case "rating" -> rating(sender, args);
+            case "grace" -> grace(sender, args);
+            case "shield" -> shield(sender, args);
+            case "breach" -> breach(sender, args);
             default -> services.eraMessages.send(sender, "admin-usage");
         }
         return true;
@@ -205,6 +209,122 @@ public final class AdminCommand implements TabExecutor {
         services.menus.selfTest(sender, args.length > 1 && "live".equalsIgnoreCase(args[1]));
     }
 
+    /** /countryadmin rating <player> [value]: shows or sets a player's rating. */
+    private void rating(CommandSender sender, String[] args) {
+        if (denied(sender, "countries.admin.raids")) {
+            return;
+        }
+        if (args.length < 2) {
+            services.messages.send(sender, "admin-raid-usage");
+            return;
+        }
+        org.bukkit.OfflinePlayer target = org.bukkit.Bukkit.getOfflinePlayerIfCached(args[1]);
+        if (target == null) {
+            services.messages.send(sender, "player-not-found", "player", args[1]);
+            return;
+        }
+        if (args.length >= 3) {
+            try {
+                services.ratings.set(target.getUniqueId(), Double.parseDouble(args[2]));
+            } catch (NumberFormatException e) {
+                services.messages.send(sender, "admin-raid-usage");
+                return;
+            }
+        }
+        services.messages.send(sender, "admin-rating", "player", args[1],
+                "rating", String.format(java.util.Locale.ROOT, "%.1f", services.ratings.get(target.getUniqueId())),
+                "tier", services.ratings.tier(target.getUniqueId()).display());
+    }
+
+    /** /countryadmin grace <country> <hours|end>: grace counted from now, or ended. */
+    private void grace(CommandSender sender, String[] args) {
+        if (denied(sender, "countries.admin.raids")) {
+            return;
+        }
+        if (args.length < 3) {
+            services.messages.send(sender, "admin-raid-usage");
+            return;
+        }
+        Country target = country(sender, NameArgs.join(args, 1, args.length - 1));
+        if (target == null) {
+            return;
+        }
+        String value = args[args.length - 1];
+        if ("end".equalsIgnoreCase(value)) {
+            target.setGraceEnded(true);
+        } else {
+            try {
+                double hours = Double.parseDouble(value);
+                long base = Math.max(1, services.raids.settings().graceMillis());
+                // Grace runs from founding for the configured length (times the rating factor):
+                // move the founding time so that it ends the given hours from now.
+                double factor = services.ratings.multiplier(target);
+                target.setFounded(System.currentTimeMillis() + Math.round(hours * 3_600_000L) - Math.round(base * factor));
+                target.setGraceEnded(false);
+            } catch (NumberFormatException e) {
+                services.messages.send(sender, "admin-raid-usage");
+                return;
+            }
+        }
+        services.countries.save();
+        services.messages.send(sender, "admin-raid-state", "country", target.getName(),
+                "state", services.messages.text("raid-state-" + services.raids.state(target).id()));
+    }
+
+    /** /countryadmin shield <country> <minutes|end>. */
+    private void shield(CommandSender sender, String[] args) {
+        if (denied(sender, "countries.admin.raids")) {
+            return;
+        }
+        if (args.length < 3) {
+            services.messages.send(sender, "admin-raid-usage");
+            return;
+        }
+        Country target = country(sender, NameArgs.join(args, 1, args.length - 1));
+        if (target == null) {
+            return;
+        }
+        String value = args[args.length - 1];
+        if ("end".equalsIgnoreCase(value)) {
+            target.setShieldUntil(0);
+        } else {
+            try {
+                target.setShieldUntil(System.currentTimeMillis() + Math.round(Double.parseDouble(value) * 60_000L));
+            } catch (NumberFormatException e) {
+                services.messages.send(sender, "admin-raid-usage");
+                return;
+            }
+        }
+        services.countries.save();
+        services.messages.send(sender, "admin-raid-state", "country", target.getName(),
+                "state", services.messages.text("raid-state-" + services.raids.state(target).id()));
+    }
+
+    /** /countryadmin breach [player] [amount]: hands out breach charges. */
+    private void breach(CommandSender sender, String[] args) {
+        if (denied(sender, "countries.admin.raids")) {
+            return;
+        }
+        Player target = args.length >= 2 ? services.plugin.getServer().getPlayerExact(args[1])
+                : sender instanceof Player self ? self : null;
+        if (target == null) {
+            services.messages.send(sender, "player-not-found", "player", args.length >= 2 ? args[1] : "?");
+            return;
+        }
+        int amount = 1;
+        if (args.length >= 3) {
+            try {
+                amount = Integer.parseInt(args[2]);
+            } catch (NumberFormatException e) {
+                services.messages.send(sender, "admin-raid-usage");
+                return;
+            }
+        }
+        target.getInventory().addItem(services.breach.create(amount)).values()
+                .forEach(left -> target.getWorld().dropItem(target.getLocation(), left));
+        services.messages.send(sender, "admin-breach-given", "player", target.getName(), "amount", String.valueOf(amount));
+    }
+
     private void reload(CommandSender sender) {
         if (denied(sender, "countries.admin.reload")) {
             return;
@@ -227,6 +347,11 @@ public final class AdminCommand implements TabExecutor {
         services.messages.load(services.config.language(), services.config.prefix());
         services.eraMessages.load(services.config.language(), services.config.eraPrefix());
         services.pathMessages.load(services.config.language(), services.config.pathPrefix());
+        services.ratings.settings(com.ucucraft.countries.rating.RatingSettings.parse(
+                services.plugin.getConfig(), services.plugin.getLogger()));
+        services.raids.settings(com.ucucraft.countries.raid.RaidSettings.parse(
+                services.plugin.getConfig(), services.plugin.getLogger()));
+        services.breach.registerRecipe();
         if (services.menus != null) {
             services.menus.reload();
         }
@@ -237,7 +362,14 @@ public final class AdminCommand implements TabExecutor {
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                       @NotNull String label, @NotNull String[] args) {
         if (args.length == 1) {
-            return List.of("complete", "revoke", "setera", "setpath", "reload", "uitest");
+            return List.of("complete", "revoke", "setera", "setpath", "reload", "uitest",
+                    "rating", "grace", "shield", "breach");
+        }
+        if (args.length == 2 && ("rating".equalsIgnoreCase(args[0]) || "breach".equalsIgnoreCase(args[0]))) {
+            return null;
+        }
+        if (args.length > 2 && ("rating".equalsIgnoreCase(args[0]) || "breach".equalsIgnoreCase(args[0]))) {
+            return List.of();
         }
         if (args.length == 2 && "uitest".equalsIgnoreCase(args[0])) {
             return List.of("live", "purge", "open", "look");
@@ -281,6 +413,7 @@ public final class AdminCommand implements TabExecutor {
                     ids.add(path.getId());
                 }
             }
+            case "grace", "shield" -> ids.add("end");
             case "complete" -> ids.addAll(criteriaIds(target));
             case "revoke" -> ids.addAll(target.getCompletedCriteria());
             default -> {

@@ -169,6 +169,19 @@ Cooldowns are **per country**, not per player, and are stored in `countries.yml`
 survive restarts. Changing a country's path clears them. `broadcast: true` announces the use
 server-wide (`ability-broadcast`); recipients other than the user get `ability-received`.
 
+### `intrusion-stealth`
+
+```yaml
+- type: intrusion-stealth
+  delay-seconds: 20            # the alert waits this long after you step on foreign land
+```
+
+Delays the "someone is intruding" alert a citizen of this country sets off on someone else's
+land ([raids](CONFIG.md#raids)). Breaking, placing or opening something still alerts at once,
+and a breach charge always does. Delays from several tiers add up; the Thief class of the
+Skills plugin adds its own. Respects `scope` at the moment the player steps on the land. The
+shipped Shadows path gives 20, 45 and 90 seconds over its three tiers.
+
 ## Scopes
 
 Any buff takes `scope`, either one condition or a list — **all** listed conditions must hold:
@@ -207,6 +220,7 @@ Buffs from *all* unlocked tiers apply at once; nothing is replaced by a later ti
 | `claim-limit` | Summed. |
 | `era-cost` | Multiplied. |
 | `ability` | Each id is its own ability with its own cooldown. |
+| `intrusion-stealth` | Summed. |
 
 So a "+4 chunks" tier followed by a "+6 chunks" tier yields +10, and the tier text should say
 "+6 **more** chunks" to stay honest.

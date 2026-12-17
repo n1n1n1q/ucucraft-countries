@@ -18,7 +18,7 @@ upgrading never loses comments-free defaults. Missing keys always fall back to t
 listed below.
 
 `/countryadmin reload` re-reads `config.yml`, `eras.yml`, `paths.yml` and every language file.
-Values read once at startup need a **restart**: the invite sweep interval, the dynmap update
+Raid, breach and rating settings reload too, including the breach recipe. Values read once at startup need a **restart**: the invite sweep interval, the dynmap update
 interval, the path buff interval, and whether the PlaceholderAPI / dynmap / Titles hooks are
 registered at all.
 
@@ -64,8 +64,8 @@ word by word; quotes (`/country info "Mali Nalisniki"`) are accepted but not req
 
 ```yaml
 ranks:
-  - id: king
-    display: "<gold>King</gold>"
+  - id: leader
+    display: "<gold>Leader</gold>"
   - id: noble
     display: "<light_purple>Noble</light_purple>"
     permissions: [invite, kick, promote, claim, withdraw]
@@ -205,6 +205,9 @@ for eras that leave `base-chunk-limit: -1`.
 
 ### Protection
 
+These switches say what claimed land is protected from while it is **closed**. Land opens to
+raids while its citizens are around; see [Raids](#raids) for what outsiders may do then.
+
 ```yaml
 claim:
   protection:
@@ -250,6 +253,177 @@ claim:
 
 Only the **defender's** chunk matters, and unclaimed land is never restricted. Path `damage`
 buffs apply on top of whatever survives these rules.
+
+## Raids
+
+Land is **closed** (the protection above applies in full) unless it is **open**. It opens while
+at least `defenders.min` citizens who aren't AFK stand on it or within `defenders.radius-chunks`
+chunks of its nearest claimed chunk, and stays open for `linger-seconds` after the last of them
+leaves, logs out or goes AFK. Outsiders may raid open land within the `allow` switches. Allies
+standing on the land don't open it.
+
+```yaml
+raid:
+  enabled: true
+  defenders:
+    min: 1
+    radius-chunks: 3
+  linger-seconds: 300
+  exempt: [ally]
+  allow:
+    break: true
+    place: true
+    containers: false
+    break-containers: false
+    doors: true
+    buckets: false
+    fire: false
+    explosions: false
+    entities: true
+  alerts:
+    cooldown-seconds: 180
+    sound: "minecraft:block.bell.use"
+    volume: 1.0
+    state-changes: true
+  afk:
+    minutes: 5
+    use-afk-plugins: true
+  grace:
+    hours: 72
+    ends-on-raid: true
+  shield:
+    hours: 2
+  restore:
+    enabled: true
+    delay-minutes: 30
+    blocks-per-tick: 8
+    breach: true
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `raid.enabled` | `true` | `false` keeps all land closed, as before raids existed. |
+| `raid.defenders.min` | `1` | Citizens needed near the land to open it. |
+| `raid.defenders.radius-chunks` | `3` | How far from the nearest claimed chunk a citizen still counts (0–16). |
+| `raid.linger-seconds` | `300` | How long land stays open after the last defender leaves, logs out or goes AFK. `0` closes it at once. |
+| `raid.exempt` | `[ally]` | Who can never raid a country: `ally` (its allies), `neutral` (anyone not at war with it, so only enemies raid), `countryless` (players without a country). |
+| `raid.allow.break` / `place` | `true` | Breaking and placing blocks on open land. |
+| `raid.allow.containers` | `false` | Opening chests, barrels, furnaces. A Thief's lockpick (Skills plugin) still works. |
+| `raid.allow.break-containers` | `false` | Breaking containers. Off so a raider can't spill a chest by breaking it. |
+| `raid.allow.doors` | `true` | Doors, trapdoors, gates, buttons, levers, plates. |
+| `raid.allow.buckets` / `fire` | `false` | Buckets; lighting fires with flint and steel. |
+| `raid.allow.explosions` | `false` | Vanilla TNT, creepers and beds on open land. The breach charge has its own rules. |
+| `raid.allow.entities` | `true` | Item frames, armour stands, paintings. |
+| `raid.alerts.cooldown-seconds` | `180` | One intruder alerts the same country at most this often. |
+| `raid.alerts.sound` / `volume` | bell | Played to each citizen with the alert; empty for silence. |
+| `raid.alerts.state-changes` | `true` | Tell citizens when their land opens and closes. |
+| `raid.afk.minutes` | `5` | A citizen who hasn't turned their view or done anything on purpose for this long is AFK and doesn't keep land open. `0` turns AFK detection off. |
+| `raid.afk.use-afk-plugins` | `true` | Also trust AntiAFKPlus or EssentialsX AFK status when installed. |
+| `raid.grace.hours` | `72` | A new country is closed this long after founding, times its rating tier's `multiplier`. Countries founded before raids existed have no grace. |
+| `raid.grace.ends-on-raid` | `true` | Damaging someone else's land (or detonating a charge on it) ends your own grace. |
+| `raid.shield.hours` | `2` | After a raid in which the land was damaged, it stays closed this long, times the rating factor. |
+| `raid.restore.enabled` | `true` | Put raid damage back. While on, raid breaks drop nothing, so restored blocks can't duplicate items. |
+| `raid.restore.delay-minutes` | `30` | Time from the end of the raid to the first restored block. |
+| `raid.restore.blocks-per-tick` | `8` | Restore speed. Only loaded chunks are touched; the rest wait until they load. |
+| `raid.restore.breach` | `true` | Also restore breach charge craters. |
+
+**Intrusion alerts.** An outsider stepping onto a country's land sends every online citizen
+"Someone is intruding on <country> land." Intruders whose rating tier has `named-alerts`
+are named. Breaking, placing or opening something sends the alert at once. Stealth delays it:
+the Shadows path's `intrusion-stealth` buff ([PATHS.md](PATHS.md#intrusion-stealth)) and the
+Thief class of the Skills plugin (`thief.stealth` in its config, silent from level 5).
+
+**Raids, shields and restore.** A raid runs while the land is open or a breach charge went off
+on it in the last `linger-seconds` (at least a minute). If the land was damaged, the end of
+the raid starts the shield, schedules the restore and gives every citizen who was online
+during it the `defend-raid` rating. Opening doors alone doesn't count as a raid.
+
+**AFK detection.** Paper's idle timer resets on movement, which AFK pools fake. Countries also
+counts a player as AFK when their view hasn't turned and they haven't chatted, run a command,
+broken, placed, used a block or attacked for `afk.minutes`.
+
+## Breach charge
+
+A crafted TNT that lights the moment it is placed and breaks into claimed land, closed or open.
+It never breaks containers or `immune` blocks, and fizzles on land in grace or under a shield.
+The owners get an alert at once naming the raider's country; stealth doesn't apply. A
+dispenser refuses to fire it.
+
+```yaml
+breach:
+  enabled: true
+  fuse-ticks: 60
+  power: 2.0
+  immune: [BEDROCK, OBSIDIAN, CRYING_OBSIDIAN, REINFORCED_DEEPSLATE, RESPAWN_ANCHOR, BARRIER, END_PORTAL_FRAME]
+  era: iron-age
+  recipe:
+    shape: ["TBT", "IOI", "TBT"]
+    ingredients: { T: TNT, B: BLAZE_POWDER, I: IRON_BLOCK, O: OBSIDIAN }
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `breach.enabled` | `true` | `false` stops crafting and placing it. |
+| `breach.fuse-ticks` | `60` | Ticks from placing to the blast (3 s). |
+| `breach.power` | `2.0` | Explosion power, 0.5–8. Vanilla TNT is 4. |
+| `breach.immune` | see above | Blocks it never breaks. |
+| `breach.era` | `iron-age` | Era id the crafter's country must have reached. Empty for none. |
+| `breach.recipe` | see above | Shaped recipe: up to three rows and a letter for each material. |
+
+Admins hand charges out with `/countryadmin breach [player] [amount]`.
+
+## Social rating
+
+Every player has a rating from 0 to `max`, starting at `start`. A country's rating is the
+average of its citizens'. It is public: `/country rating`, `/country info`, placeholders and
+the dynmap label.
+
+```yaml
+rating:
+  enabled: true
+  start: 50
+  max: 100
+  losses:
+    block: 0.1
+    block-cap-per-raid: 5
+    breach: 3
+    kill-defender: 2
+    small-target: { ratio: 0.5, multiplier: 2 }
+  gains:
+    daily: 1
+    defend-kill: 2
+    defend-raid: 1
+    treaty: 3
+    treaty-cooldown-days: 7
+  path-multiplier:
+    war: 1.5
+    none: 1.0
+  tiers:
+    - { id: hostile, from: 0, display: "<dark_red>Hostile</dark_red>", color: dark_red, multiplier: 0.25, named-alerts: true }
+    - { id: suspicious, from: 20, display: "<red>Suspicious</red>", color: red, multiplier: 0.5 }
+    - { id: neutral, from: 40, display: "<gray>Neutral</gray>", color: gray, multiplier: 1.0 }
+    - { id: honourable, from: 70, display: "<green>Honourable</green>", color: green, multiplier: 1.25 }
+    - { id: revered, from: 90, display: "<gold>Revered</gold>", color: gold, multiplier: 1.5 }
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `losses.block` | `0.1` | Each block broken or placed on foreign land. |
+| `losses.block-cap-per-raid` | `5` | Most one player loses for blocks in one raid on one country (scaled like the losses). |
+| `losses.breach` | `3` | Each breach charge that damages foreign land. |
+| `losses.kill-defender` | `2` | Killing a citizen on their own land. |
+| `losses.small-target` | `0.5`, `×2` | Raiding a country with fewer than `ratio` × your country's citizens multiplies losses. |
+| `gains.daily` | `1` | Per real day without any loss, up to `max`. |
+| `gains.defend-kill` | `2` | Killing an intruder on your own land. |
+| `gains.defend-raid` | `1` | Every citizen online during a raid on their land, when it ends. |
+| `gains.treaty` | `3` | Every citizen of both countries when peace or an alliance is signed, once per pair per `treaty-cooldown-days`. |
+| `path-multiplier.<path>` | war `1.5` | Multiplies the losses of a raider whose country follows that path. `none` covers no path and no country. |
+| `tiers[].multiplier` | | Scales the country's grace and shield length. |
+| `tiers[].named-alerts` | | Intrusion alerts name intruders of this tier. |
+| `tiers[].color` | | Colour name or `#hex`, given out by the `_color` placeholders for tab colouring. |
+
+Players hear when they move to another tier. Admins set a rating with
+`/countryadmin rating <player> [value]`.
 
 ## Location titles
 
@@ -324,7 +498,7 @@ dynmap:
 | `dynmap.markerset-id` | `countries.claims` | Marker set id; also the key Dynmap stores its own per-set settings under. |
 | `dynmap.markerset-label` | `Countries` | Layer name in the map's layer control. |
 | `dynmap.update-interval-seconds` | `30` | Redraw period, minimum 5. Restart to change. |
-| `dynmap.label-format` | `{country}` | Hover label; `{country}` is the country's name. |
+| `dynmap.label-format` | `{country}` | Hover label; `{country}` is the country's name, `{rating}` and `{tier}` its rating. |
 | `dynmap.style.line-weight` | `2` | Border thickness. |
 | `dynmap.style.line-opacity` | `0.8` | Border opacity. |
 | `dynmap.style.fill-opacity` | `0.35` | Fill opacity. |
@@ -349,9 +523,11 @@ distance, controls, interruption rules, sounds, colours) live in `ui.yml`. Their
 
 | File | Contents |
 | --- | --- |
-| `countries.yml` | One block per country: id, name, leader, members, trusted, `ranks` (member → rank id, lowest rank omitted), `flag` (Base64 item), allies, wars, completed criteria, `era`, `era-since`, `path`, `path-since`, `ability-cooldowns`. |
+| `countries.yml` | One block per country: id, name, leader, members, trusted, `ranks` (member → rank id, lowest rank omitted), `flag` (Base64 item), allies, wars, completed criteria, `era`, `era-since`, `path`, `path-since`, `ability-cooldowns`, `founded`, `grace-ended`, `shield-until`. |
 | `claims.yml` | Claimed chunks per country id. |
 | `vaults.yml` | Vault contents per country id. |
+| `ratings.yml` | Each player's rating and the time its daily growth counts from; when each pair of countries last signed a treaty. Saved every 5 minutes and on shutdown. |
+| `restore.yml` | Raid damage waiting to be restored. Saved every 5 minutes and on shutdown; pending blocks get a restore time on the next start. |
 
-All three are written on every relevant change and on shutdown, so editing them by hand is
+The first three are written on every relevant change and on shutdown, so editing them by hand is
 only safe while the server is stopped. Invites and diplomacy offers are memory-only.

@@ -29,13 +29,16 @@ A Paper (26.4) plugin for creating and managing countries.
 | `/country claim [x z]` | Claim the chunk you are standing in, or the given chunk within `claim.remote-radius`. |
 | `/country unclaim [x z]` | Release the chunk you are standing in, or the given chunk. |
 | `/country map` | Open the land map. |
+| `/country raid` | Whether your land can be raided right now: state, grace or shield time left, defenders, intruders, damage waiting to be restored. |
+| `/country rating [player]` | A player's social rating and their country's. |
 | `/country ui size <0.5-1.5>` | Make your own menu panel smaller or larger. |
 
 `/c` is an alias for `/country`, `/cpath` for `/path`, and every `/path ...` form also
 works as `/country path ...`. Country names may contain spaces and tab-complete word by word.
 
-Admin: `/countryadmin <complete|revoke|setera|setpath|reload|uitest> ...`. `uitest` checks the menus on
-the live server (see [UI.md](UI.md#testing)).
+Admin: `/countryadmin <complete|revoke|setera|setpath|reload|uitest|rating|grace|shield|breach> ...`. `uitest` checks the menus on
+the live server (see [UI.md](UI.md#testing)). `rating <player> [value]`, `grace <country> <hours|end>`,
+`shield <country> <minutes|end>` and `breach [player] [amount]` need `countries.admin.raids`.
 
 ## Configuration
 
@@ -64,6 +67,19 @@ Claimed land is protected out of the box (`claim.protection.*`: building, contai
 buckets, explosions, fire, mob griefing, and PvP in `war-only` mode by default) and the same
 data is exposed through the API — use `CountriesAPI#canBuild` from other plugins.
 
+### Raids
+
+Land is closed (fully protected) unless its citizens are around: while one who isn't AFK is
+on it or within 3 chunks, and for 5 minutes after the last one leaves, outsiders may break and
+place blocks and use doors. Chests stay locked. Citizens get an anonymous "someone is
+intruding" alert when an outsider steps on their land; the Shadows path and the Thief class
+delay it. New countries get 72 hours of grace, a raided country a 2-hour shield, and raid
+damage comes back 30 minutes after the raid. A crafted **breach charge** breaks into closed
+land too, but never chests, and the owners hear it. A **social rating** drops for griefing
+(more for the War path) and comes back with time, defending and peace; it lengthens or
+shortens grace and shields and colours names through placeholders. Full reference:
+[CONFIG.md](CONFIG.md#raids).
+
 ### Paths
 
 The founder picks one path for the country (`/path choose <path>`); by default the choice is
@@ -86,6 +102,7 @@ Five paths ship by default: War, Shadows, Industry, Trade and Diplomacy. Adding 
 | `claim-limit` | Extra chunks, flat and per member. |
 | `era-cost` | Multiplies the resource requirements of the next era. |
 | `ability` | Activated buff on a cooldown, fired with `/path use <id>`. |
+| `intrusion-stealth` | Delays the intrusion alert the player sets off on foreign land. |
 
 Every effect takes an optional `scope` — one condition or a list that must all hold:
 `always`, `own-claims`, `foreign-claims`, `enemy-claims`, `any-claims`, `wilderness`,
@@ -137,9 +154,20 @@ configurable via `placeholders.identifier` (default `country`).
 | `%country_chunks%` / `%country_chunk_limit%` | Chunks owned / allowance. |
 | `%country_here%` | Country owning the chunk the player stands in. |
 | `%country_has_country%` | `true` / `false`. |
+| `%country_rank%` | The player's rank in their country. |
+| `%country_rating%` / `%country_rating_exact%` | The player's rating, rounded / to one decimal. Works without a country. |
+| `%country_rating_tier%` / `%country_rating_tier_display%` | Tier id (`hostile` … `revered`) / coloured tier name. |
+| `%country_rating_color%` | The tier's colour as a legacy code, for colouring names in tab. |
+| `%country_country_rating%` and `_exact`, `_tier`, `_tier_display`, `_color` | The same for the player's country. |
+| `%country_raid_state%` / `%country_raid_state_display%` | `open`, `closed`, `grace` or `shield` for the player's country / its display text. |
+| `%country_grace_left%` / `%country_shield_left%` | Time left, such as `2h 5m`; empty when there is none. |
+| `%country_intruders%` / `%country_defenders%` | Intruders spotted on the player's land / citizens keeping it open. |
+| `%country_here_state%` | Raid state of the land the player stands on; empty in the wilderness. |
+| `%country_afk%` | Whether Countries counts the player as AFK. |
 
 Output uses legacy colour codes, so it drops straight into tab, scoreboard and
-chat plugins.
+chat plugins. For example, a TAB name format of `%country_rating_color%%player%` colours each
+name by its rating tier.
 
 ## API
 
@@ -163,7 +191,17 @@ if (!api.canBuild(player, event.getBlock().getLocation())) {
 }
 
 Relation relation = api.getRelation(attacker, victim); // SELF / ALLY / WAR / NEUTRAL
+
+double rating = api.getRating(player.getUniqueId());   // 0..100
+String tier = api.getRatingTier(player.getUniqueId()); // hostile .. revered
+String state = api.getRaidState(countryId);            // open / closed / grace / shield
+boolean away = api.isAfk(player);
 ```
+
+`canBuild` answers for the land's owners only (wilderness or your own country): it does not
+know about open land. To soften intrusion alerts from another plugin, register an
+`IntrusionStealth` with the `ServicesManager`; Countries adds up every provider's delay. The
+Skills plugin registers one for the Thief class.
 
 `CountriesProvider.get()` is a thin wrapper over the Bukkit `ServicesManager`, so
 `Bukkit.getServicesManager().getRegistration(CountriesAPI.class)` works too.

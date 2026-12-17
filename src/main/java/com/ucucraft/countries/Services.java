@@ -31,6 +31,10 @@ public final class Services {
     public final RankRegistry ranks;
     /** Set once the commands exist, since menu actions run through them. */
     public Menus menus;
+    /** Raid rules, ratings and the breach charge; set during enable, before listeners register. */
+    public com.ucucraft.countries.raid.RaidManager raids;
+    public com.ucucraft.countries.rating.RatingManager ratings;
+    public com.ucucraft.countries.raid.BreachCharge breach;
 
     public Services(Plugin plugin, PluginConfig config, Messages messages, Messages eraMessages,
                     Messages pathMessages, CountryManager countries, InviteManager invites,

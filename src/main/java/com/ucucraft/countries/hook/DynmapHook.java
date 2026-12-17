@@ -63,6 +63,11 @@ public final class DynmapHook {
             }
             int color = color(country);
             String label = services.config.dynmapLabelFormat().replace("{country}", country.getName());
+            if (label.contains("{rating}") || label.contains("{tier}")) {
+                label = label.replace("{rating}", String.valueOf(Math.round(services.ratings.country(country))))
+                        .replace("{tier}", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                                .serialize(services.messages.parse(services.ratings.countryTier(country).display())));
+            }
             int index = 0;
             for (ChunkOutline.Loop loop : ChunkOutline.trace(claims)) {
                 String id = country.getId() + "_" + (index++);

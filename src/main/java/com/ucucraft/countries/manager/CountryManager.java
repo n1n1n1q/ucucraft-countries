@@ -21,6 +21,8 @@ public final class CountryManager {
     private final Map<String, Country> byKey = new HashMap<>();
     private final Map<UUID, Country> byId = new HashMap<>();
     private final Map<UUID, String> playerIndex = new HashMap<>();
+    /** Told when two countries sign an alliance or make peace. */
+    private java.util.function.BiConsumer<Country, Country> treatyListener = (a, b) -> { };
 
     public CountryManager(PluginConfig config, CountryStorage storage) {
         this.config = config;
@@ -46,6 +48,14 @@ public final class CountryManager {
         for (UUID member : country.getMembers()) {
             playerIndex.put(member, country.key());
         }
+    }
+
+    public void onTreaty(java.util.function.BiConsumer<Country, Country> listener) {
+        this.treatyListener = listener == null ? (a, b) -> { } : listener;
+    }
+
+    public java.util.Collection<Country> all() {
+        return java.util.Collections.unmodifiableCollection(byId.values());
     }
 
     public Country getByName(String name) {
@@ -84,6 +94,7 @@ public final class CountryManager {
     public Country create(String name, UUID leader, int startingEra) {
         Country country = new Country(name, leader);
         country.setEraIndex(startingEra);
+        country.setFounded(System.currentTimeMillis());
         index(country);
         save();
         return country;
@@ -129,6 +140,7 @@ public final class CountryManager {
         a.getAllies().add(b.getId());
         b.getAllies().add(a.getId());
         save();
+        treatyListener.accept(a, b);
     }
 
     public void unally(Country a, Country b) {
@@ -147,6 +159,7 @@ public final class CountryManager {
         a.getWars().remove(b.getId());
         b.getWars().remove(a.getId());
         save();
+        treatyListener.accept(a, b);
     }
 
     public List<Country> allSorted() {

@@ -32,7 +32,14 @@ import com.ucucraft.countries.path.PathCombatListener;
 import com.ucucraft.countries.path.PathDropListener;
 import com.ucucraft.countries.path.PathManager;
 import com.ucucraft.countries.path.PathRegistry;
+import com.ucucraft.countries.raid.AfkTracker;
+import com.ucucraft.countries.raid.BreachCharge;
+import com.ucucraft.countries.raid.RaidManager;
+import com.ucucraft.countries.raid.RaidSettings;
+import com.ucucraft.countries.raid.RestoreJournal;
 import com.ucucraft.countries.rank.RankRegistry;
+import com.ucucraft.countries.rating.RatingManager;
+import com.ucucraft.countries.rating.RatingSettings;
 import com.ucucraft.countries.storage.CountryStorage;
 import com.ucucraft.countries.title.TitleIntegration;
 import com.ucucraft.countries.vault.VaultManager;
@@ -49,6 +56,9 @@ public final class CountriesPlugin extends JavaPlugin {
     private DynmapHook dynmap;
     private Runnable detachTitles;
     private Menus menus;
+    private RatingManager ratings;
+    private RestoreJournal journal;
+    private BreachCharge breach;
 
     @Override
     public void onEnable() {
@@ -58,6 +68,7 @@ public final class CountriesPlugin extends JavaPlugin {
         getConfig().options().copyDefaults(true);
         saveConfig();
         reloadConfig();
+        migrateRanks();
 
         PluginConfig config = new PluginConfig(this);
         Messages messages = new Messages(this);
@@ -92,6 +103,29 @@ public final class CountriesPlugin extends JavaPlugin {
 
         Services services = new Services(this, config, messages, eraMessages, pathMessages,
                 countries, invites, diplomacy, eras, paths, vaults, claims, ranks);
+
+        ratings = new RatingManager(this, messages, RatingSettings.parse(getConfig(), getLogger()));
+        ratings.load();
+        countries.onTreaty(ratings::treaty);
+        RaidSettings raidSettings = RaidSettings.parse(getConfig(), getLogger());
+        AfkTracker afk = new AfkTracker(getLogger(), raidSettings.afkMillis(), raidSettings.afkHooks());
+        journal = new RestoreJournal(this);
+        journal.load();
+        journal.scheduleAll(System.currentTimeMillis() + raidSettings.restoreDelayMillis());
+        services.ratings = ratings;
+        services.raids = new RaidManager(services, raidSettings, afk, ratings, journal);
+        services.breach = new BreachCharge(services);
+        services.breach.registerRecipe();
+        breach = services.breach;
+        getServer().getPluginManager().registerEvents(afk, this);
+        getServer().getPluginManager().registerEvents(services.breach, this);
+        RaidManager raids = services.raids;
+        getServer().getScheduler().runTaskTimer(this, raids::tick, 20L, 20L);
+        getServer().getScheduler().runTaskTimer(this, () -> journal.tick(raids.settings().restorePerTick()), 40L, 1L);
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            ratings.save();
+            journal.save();
+        }, 6000L, 6000L);
 
         getServer().getServicesManager().register(CountriesAPI.class,
                 new CountriesAPIImpl(services), this, ServicePriority.Normal);
@@ -174,12 +208,43 @@ public final class CountriesPlugin extends JavaPlugin {
         if (claims != null) {
             claims.save();
         }
+        if (breach != null) {
+            breach.unregisterRecipe();
+        }
+        if (ratings != null) {
+            ratings.save();
+        }
+        if (journal != null) {
+            journal.save();
+        }
         if (invites != null) {
             invites.clear();
         }
         if (diplomacy != null) {
             diplomacy.clear();
         }
+    }
+
+    /** The top rank was called king before; servers keep their config, so rename it once. */
+    private void migrateRanks() {
+        java.util.List<java.util.Map<?, ?>> ranks = getConfig().getMapList("ranks");
+        if (ranks.isEmpty() || !"king".equalsIgnoreCase(String.valueOf(ranks.getFirst().get("id")))) {
+            return;
+        }
+        java.util.List<java.util.Map<String, Object>> renamed = new java.util.ArrayList<>();
+        for (java.util.Map<?, ?> rank : ranks) {
+            java.util.Map<String, Object> copy = new java.util.LinkedHashMap<>();
+            rank.forEach((k, v) -> copy.put(String.valueOf(k), v));
+            renamed.add(copy);
+        }
+        renamed.getFirst().put("id", "leader");
+        Object display = renamed.getFirst().get("display");
+        if (display instanceof String text) {
+            renamed.getFirst().put("display", text.replace("King", "Leader").replace("king", "leader"));
+        }
+        getConfig().set("ranks", renamed);
+        saveConfig();
+        getLogger().info("Renamed the top rank from king to leader in config.yml.");
     }
 
     private void bind(String name, TabExecutor executor) {

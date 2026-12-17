@@ -39,6 +39,7 @@ public final class BuffFactory {
             case "claim-limit" -> new ClaimBuff(section.getInt("flat", 0), section.getInt("per-member", 0));
             case "era-cost" -> new EraCostBuff(section.getDouble("multiplier", 1.0));
             case "ability" -> ability(section, scope);
+            case "intrusion-stealth" -> new StealthBuff(Math.max(0, section.getInt("delay-seconds", 0)), scope);
             default -> {
                 logger.warning("Unknown buff type '" + type + "' in paths.yml");
                 yield null;

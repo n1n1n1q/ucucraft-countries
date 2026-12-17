@@ -55,17 +55,25 @@ public final class CountryPlaceholders extends PlaceholderExpansion {
         if (player == null) {
             return null;
         }
-        if ("here".equalsIgnoreCase(params)) {
+        String key = params.toLowerCase();
+        if ("here".equals(key)) {
             return here(player);
         }
+        if ("here_state".equals(key)) {
+            return hereState(player);
+        }
         Country country = services.countries.getByPlayer(player.getUniqueId());
-        if ("has_country".equalsIgnoreCase(params)) {
+        if ("has_country".equals(key)) {
             return String.valueOf(country != null);
         }
-        if (country == null) {
-            return text("placeholder-no-country");
+        String personal = personal(player, key);
+        if (personal != null) {
+            return personal;
         }
-        return switch (params.toLowerCase()) {
+        if (country == null) {
+            return key.startsWith("country_rating") || key.equals("raid_state") ? "" : text("placeholder-no-country");
+        }
+        return switch (key) {
             case "", "name" -> country.getName();
             case "leader" -> country.getLeaderName();
             case "members" -> String.valueOf(country.getMembers().size());
@@ -79,8 +87,71 @@ public final class CountryPlaceholders extends PlaceholderExpansion {
             case "path_tiers" -> String.valueOf(services.paths.registry().unlocked(country).size());
             case "chunks" -> String.valueOf(services.claims.count(country.getId()));
             case "chunk_limit" -> limit(country);
+            case "rank" -> legacy(services.ranks.of(country, player.getUniqueId()).display());
+            case "country_rating" -> String.valueOf(Math.round(services.ratings.country(country)));
+            case "country_rating_exact" -> String.format(java.util.Locale.ROOT, "%.1f", services.ratings.country(country));
+            case "country_rating_tier" -> services.ratings.countryTier(country).id();
+            case "country_rating_tier_display" -> legacy(services.ratings.countryTier(country).display());
+            case "country_rating_color" -> colorCode(services.ratings.countryTier(country));
+            case "raid_state" -> services.raids.state(country).id();
+            case "raid_state_display" -> text("raid-state-" + services.raids.state(country).id());
+            case "grace_left" -> left(services.raids.graceUntil(country));
+            case "shield_left" -> left(country.getShieldUntil());
+            case "intruders" -> String.valueOf(services.raids.intruders(country));
+            case "defenders" -> String.valueOf(services.raids.defenders(country));
             default -> null;
         };
+    }
+
+    /** Placeholders about the player alone, which work without a country. */
+    private String personal(OfflinePlayer player, String key) {
+        return switch (key) {
+            case "rating" -> String.valueOf(Math.round(services.ratings.get(player.getUniqueId())));
+            case "rating_exact" -> String.format(java.util.Locale.ROOT, "%.1f", services.ratings.get(player.getUniqueId()));
+            case "rating_tier" -> services.ratings.tier(player.getUniqueId()).id();
+            case "rating_tier_display" -> legacy(services.ratings.tier(player.getUniqueId()).display());
+            case "rating_color" -> colorCode(services.ratings.tier(player.getUniqueId()));
+            case "afk" -> {
+                Player online = player.getPlayer();
+                yield String.valueOf(online != null && services.raids.afk().isAfk(online));
+            }
+            default -> null;
+        };
+    }
+
+    private String hereState(OfflinePlayer player) {
+        Player online = player.getPlayer();
+        if (online == null) {
+            return "";
+        }
+        Country owner = services.countries.getById(services.claims.ownerOf(ChunkPos.of(online.getLocation())));
+        return owner != null ? services.raids.state(owner).id() : "";
+    }
+
+    private String left(long until) {
+        long ms = until - System.currentTimeMillis();
+        return ms > 0 ? com.ucucraft.countries.raid.Durations.format(ms) : "";
+    }
+
+    /** The tier's colour as a legacy code, such as §4, for tab and scoreboard plugins. */
+    private String colorCode(com.ucucraft.countries.rating.RatingSettings.Tier tier) {
+        net.kyori.adventure.text.format.TextColor color = parseColor(tier.color());
+        if (color == null) {
+            return "";
+        }
+        String coded = LEGACY.serialize(net.kyori.adventure.text.Component.text("x", color));
+        return coded.substring(0, coded.length() - 1);
+    }
+
+    private static net.kyori.adventure.text.format.TextColor parseColor(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String name = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        if (name.startsWith("#")) {
+            return net.kyori.adventure.text.format.TextColor.fromHexString(name);
+        }
+        return net.kyori.adventure.text.format.NamedTextColor.NAMES.value(name);
     }
 
     private String here(OfflinePlayer player) {

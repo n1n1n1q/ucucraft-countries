@@ -84,4 +84,31 @@ public final class CountriesAPIImpl implements CountriesAPI {
         Country country = services.countries.getByPlayer(playerId);
         return country != null && country.getId().equals(owner);
     }
+
+    @Override
+    public double getRating(UUID playerId) {
+        return services.ratings.get(playerId);
+    }
+
+    @Override
+    public String getRatingTier(UUID playerId) {
+        return services.ratings.tier(playerId).id();
+    }
+
+    @Override
+    public double getCountryRating(UUID countryId) {
+        Country country = services.countries.getById(countryId);
+        return country != null ? services.ratings.country(country) : 0;
+    }
+
+    @Override
+    public String getRaidState(UUID countryId) {
+        Country country = services.countries.getById(countryId);
+        return country != null ? services.raids.state(country).id() : "closed";
+    }
+
+    @Override
+    public boolean isAfk(org.bukkit.entity.Player player) {
+        return services.raids.afk().isAfk(player);
+    }
 }

@@ -15,6 +15,7 @@
 #   drops        multiplier: N, materials: [<MATERIAL>, ...] (the BROKEN block; empty = every block)
 #   claim-limit  flat: N, per-member: N            (added to the era chunk allowance)
 #   era-cost     multiplier: N                     (resource requirements; 0.9 = 10% cheaper)
+#   intrusion-stealth  delay-seconds: N         (delays the alert you set off on foreign land; adds up)
 #   ability      id, display, target: self|nearby|country, radius, cooldown-seconds, broadcast,
 #                effects: [{ potion: <type>, amplifier: N, seconds: N }, ...]
 #                Activated with /country path use <id>.
@@ -149,7 +150,10 @@ paths:
         description:
           - "<gray>Move at near-walking speed while sneaking"
           - "<gray>Faster at night"
+          - "<gray>Intrusion alerts about you wait 20 seconds"
         effects:
+          - type: intrusion-stealth
+            delay-seconds: 20
           - type: attribute
             attribute: SNEAKING_SPEED
             amount: 0.3
@@ -164,7 +168,10 @@ paths:
         description:
           - "<gray>Night vision after dark"
           - "<gray>+15% damage dealt on enemy land"
+          - "<gray>Intrusion alerts wait 25 seconds longer"
         effects:
+          - type: intrusion-stealth
+            delay-seconds: 25
           - type: potion
             potion: NIGHT_VISION
             amplifier: 0
@@ -178,7 +185,10 @@ paths:
         description:
           - "<gray>Turn invisible while sneaking on foreign land"
           - "<gray>Veil: hides nearby citizens for five minutes"
+          - "<gray>Intrusion alerts wait 45 seconds longer"
         effects:
+          - type: intrusion-stealth
+            delay-seconds: 45
           - type: potion
             potion: INVISIBILITY
             amplifier: 0

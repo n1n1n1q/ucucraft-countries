@@ -60,6 +60,11 @@ public final class InfoSub implements SubCommand {
                 "allies", Diplo.names(services, country.getAllies()));
         services.messages.sendRaw(player, "info-wars",
                 "wars", Diplo.names(services, country.getWars()));
+        if (services.ratings.enabled()) {
+            services.messages.sendRaw(player, "info-rating",
+                    "rating", String.valueOf(Math.round(services.ratings.country(country))),
+                    "tier", services.ratings.countryTier(country).display());
+        }
     }
 
     @Override

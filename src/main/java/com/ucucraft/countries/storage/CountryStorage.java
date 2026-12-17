@@ -91,6 +91,9 @@ public final class CountryStorage {
             country.setEraSince(section.getLong("era-since", System.currentTimeMillis()));
             country.setPathId(section.getString("path"));
             country.setPathSince(section.getLong("path-since", 0));
+            country.setFounded(section.getLong("founded", 0));
+            country.setGraceEnded(section.getBoolean("grace-ended", false));
+            country.setShieldUntil(section.getLong("shield-until", 0));
             ConfigurationSection cooldowns = section.getConfigurationSection("ability-cooldowns");
             if (cooldowns != null) {
                 for (String ability : cooldowns.getKeys(false)) {
@@ -128,6 +131,9 @@ public final class CountryStorage {
             yaml.set(path + ".era-since", country.getEraSince());
             yaml.set(path + ".path", country.getPathId());
             yaml.set(path + ".path-since", country.getPathSince());
+            yaml.set(path + ".founded", country.getFounded());
+            yaml.set(path + ".grace-ended", country.isGraceEnded());
+            yaml.set(path + ".shield-until", country.getShieldUntil());
             for (Map.Entry<String, Long> cooldown : country.getAbilityCooldowns().entrySet()) {
                 yaml.set(path + ".ability-cooldowns." + cooldown.getKey(), cooldown.getValue());
             }

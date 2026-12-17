@@ -39,8 +39,8 @@ country:
 # kick and promote only reach citizens ranked below the actor, and promote stops one rank
 # below the actor's own. Vault access granted per member (/country vault trust) still works.
 ranks:
-  - id: king
-    display: "<gold>King</gold>"
+  - id: leader
+    display: "<gold>Leader</gold>"
   - id: noble
     display: "<light_purple>Noble</light_purple>"
     permissions: [invite, kick, promote, claim, withdraw]
@@ -74,6 +74,8 @@ claim:
   # Worlds where claiming is not allowed.
   disabled-worlds: []
 
+  # What claimed land is protected from while it is closed. Open land (raid: below) lets
+  # outsiders through for the actions its raid.allow switches permit.
   protection:
     # Master switch for all land protection below.
     enabled: true
@@ -98,6 +100,145 @@ claim:
       mode: war-only
       # Allow members of the same country to fight each other on their own land.
       friendly-fire: false
+
+# Raids. Land is closed (fully protected) unless it is open: while at least defenders.min
+# citizens who aren't AFK stand on it or within defenders.radius-chunks of it, and for
+# linger-seconds after the last one leaves or logs out. Outsiders may then raid it within
+# the allow switches. Full guide: docs/CONFIG.md#raids
+raid:
+  enabled: true
+  defenders:
+    min: 1
+    radius-chunks: 3
+  linger-seconds: 300
+  # Who can never raid a country: ally (its allies), neutral (anyone not at war with it,
+  # so only enemies can raid), countryless (players without a country).
+  exempt: [ally]
+  # What outsiders may do on open land.
+  allow:
+    break: true
+    place: true
+    # Opening chests, barrels, furnaces and the like. A Thief's lockpick works regardless.
+    containers: false
+    # Off so a raider can't spill a chest by breaking it.
+    break-containers: false
+    doors: true
+    buckets: false
+    fire: false
+    # Vanilla TNT, creepers and beds. The breach charge has its own rules below.
+    explosions: false
+    # Item frames, armour stands, paintings.
+    entities: true
+  alerts:
+    # One intruder alerts the same country at most this often.
+    cooldown-seconds: 180
+    sound: "minecraft:block.bell.use"
+    volume: 1.0
+    # Tell citizens when their land opens and closes.
+    state-changes: true
+  afk:
+    # A citizen counts as AFK after this long without turning their view or doing anything
+    # on purpose. AFK citizens don't keep land open. 0 turns AFK detection off.
+    minutes: 5
+    # Also use AntiAFKPlus or EssentialsX AFK status when one is installed.
+    use-afk-plugins: true
+  grace:
+    # A new country is closed for this long after founding, times its rating tier factor.
+    hours: 72
+    # Raiding someone ends your own grace early.
+    ends-on-raid: true
+  shield:
+    # After a raid ends the land stays closed for this long, times the rating tier factor.
+    hours: 2
+  restore:
+    # Put raid damage back after the raid. While on, raid breaks drop nothing.
+    enabled: true
+    delay-minutes: 30
+    blocks-per-tick: 8
+    # Also restore breach charge craters.
+    breach: true
+
+# A small TNT that lights when placed and breaks into protected land, closed or open. It never
+# breaks containers or the immune blocks, and fizzles on land in grace or under a shield.
+breach:
+  enabled: true
+  # Ticks from placing to the blast (20 = 1 second).
+  fuse-ticks: 60
+  # Explosion power; vanilla TNT is 4.
+  power: 2.0
+  immune: [BEDROCK, OBSIDIAN, CRYING_OBSIDIAN, REINFORCED_DEEPSLATE, RESPAWN_ANCHOR, BARRIER, END_PORTAL_FRAME]
+  # Era id from eras.yml the crafter's country must have reached; empty for none.
+  era: iron-age
+  recipe:
+    shape: ["TBT", "IOI", "TBT"]
+    ingredients:
+      T: TNT
+      B: BLAZE_POWDER
+      I: IRON_BLOCK
+      O: OBSIDIAN
+
+# Social rating: every player has one from 0 to max, starting at start. A country's rating is
+# the average of its citizens'. Raiding costs rating; time, defending and peace bring it back.
+rating:
+  enabled: true
+  start: 50
+  max: 100
+  losses:
+    # Each block broken or placed on foreign land.
+    block: 0.1
+    # Most a player loses for blocks in one raid on one country.
+    block-cap-per-raid: 5
+    # Each breach charge that damages foreign land.
+    breach: 3
+    # Killing a citizen on their own land.
+    kill-defender: 2
+    # Raiding a country with fewer than ratio x your country's citizens multiplies losses.
+    small-target:
+      ratio: 0.5
+      multiplier: 2
+  gains:
+    # Per real day without any loss.
+    daily: 1
+    # Killing an intruder on your own land.
+    defend-kill: 2
+    # Every citizen online during a raid on your land, when it ends.
+    defend-raid: 1
+    # Each citizen of both countries when peace or an alliance is signed, once per pair per cooldown.
+    treaty: 3
+    treaty-cooldown-days: 7
+  # Losses are multiplied by the raider's country path; "none" is for no path or no country.
+  path-multiplier:
+    war: 1.5
+    none: 1.0
+  # Tiers from the lowest. multiplier scales grace and shield length; named-alerts makes
+  # intrusion alerts name the intruder. color is a colour name or #hex, used by placeholders.
+  tiers:
+    - id: hostile
+      from: 0
+      display: "<dark_red>Hostile</dark_red>"
+      color: dark_red
+      multiplier: 0.25
+      named-alerts: true
+    - id: suspicious
+      from: 20
+      display: "<red>Suspicious</red>"
+      color: red
+      multiplier: 0.5
+    - id: neutral
+      from: 40
+      display: "<gray>Neutral</gray>"
+      color: gray
+      multiplier: 1.0
+    - id: honourable
+      from: 70
+      display: "<green>Honourable</green>"
+      color: green
+      multiplier: 1.25
+    - id: revered
+      from: 90
+      display: "<gold>Revered</gold>"
+      color: gold
+      multiplier: 1.5
 
 # Land titles shown across the screen on entering territory. Requires the Titles plugin,
 # which owns the animations, timings and repeat cooldown (its own config.yml).
@@ -145,7 +286,7 @@ dynmap:
   markerset-label: "Countries"
   # How often the map is redrawn from current claim data, in seconds.
   update-interval-seconds: 30
-  # Marker hover label. {country} is replaced with the country's name.
+  # Marker hover label. {country} is the country's name, {rating} and {tier} its rating.
   label-format: "{country}"
   style:
     line-weight: 2

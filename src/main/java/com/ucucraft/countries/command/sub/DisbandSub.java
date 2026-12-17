@@ -35,6 +35,9 @@ public final class DisbandSub implements SubCommand {
         services.vaults.remove(country);
         services.vaults.save();
         services.claims.releaseAll(country);
+        if (services.raids != null) {
+            services.raids.forget(country);
+        }
         services.countries.disband(country);
         if (services.config.announce("disbanded")) {
             services.messages.broadcast("announce-disbanded", "country", name, "player", player.getName());

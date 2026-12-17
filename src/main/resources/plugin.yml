@@ -4,12 +4,12 @@ main: com.ucucraft.countries.CountriesPlugin
 api-version: '26.4'
 author: ucucraft
 description: Countries, claims, diplomacy, shared vaults, and era-based equipment and ship unlocks for Paper.
-softdepend: [PlaceholderAPI, dynmap, Titles]
+softdepend: [PlaceholderAPI, dynmap, Titles, AntiAFKPlus, Essentials]
 commands:
   country:
     description: Manage countries.
     aliases: [c]
-    usage: /country [create|invite|accept|leave|disband|rename|info|list|registry|promote|demote|kick|flag|era|path|claim|unclaim|map|vault|ally|war|peace]
+    usage: /country [create|invite|accept|leave|disband|rename|info|list|registry|promote|demote|kick|flag|era|path|claim|unclaim|map|vault|ally|war|peace|raid|rating]
   accept:
     description: Accept a pending country invite.
     usage: /accept <player>
@@ -20,7 +20,7 @@ commands:
   countryadmin:
     description: Administrate country eras and criteria.
     aliases: [ca]
-    usage: /countryadmin <complete|revoke|setera|setpath|reload|uitest> ...
+    usage: /countryadmin <complete|revoke|setera|setpath|reload|uitest|rating|grace|shield|breach> ...
 permissions:
   countries.use:
     description: Access to base country commands.
@@ -34,6 +34,10 @@ permissions:
       countries.admin.setpath: true
       countries.admin.reload: true
       countries.admin.bypassclaim: true
+      countries.admin.raids: true
+  countries.admin.raids:
+    description: Set ratings, grace and shields, and hand out breach charges.
+    default: op
   countries.admin.criteria:
     description: Complete or revoke admin era criteria.
     default: op
