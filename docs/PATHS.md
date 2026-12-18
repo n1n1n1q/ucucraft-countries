@@ -2,7 +2,7 @@
 
 A country's founder picks one path; the path grants **buffs** in **tiers**, and each tier is
 unlocked by an era from `eras.yml`. Everything below lives in `plugins/Countries/paths.yml`
-and is applied live with `/countryadmin reload` — adding, moving or retuning a path never
+and is applied live with `/country admin reload` — adding, moving or retuning a path never
 needs a code change.
 
 Files involved:
@@ -11,7 +11,7 @@ Files involved:
 | --- | --- |
 | `paths.yml` | Paths, tiers, buffs, and the path settings block. |
 | `lang/paths/<language>.yml` | Every path message shown to players. |
-| `config.yml` → `prefix.paths` | Chat prefix for those messages (falls back to `prefix.default`). |
+| `lang/paths/<language>.yml` → `prefix` | Chat prefix for those messages. The same file may translate path, tier and ability names by id (`path.<id>…`, `ability.<id>`). |
 | `countries.yml` | Per-country `path`, `path-since`, `ability-cooldowns`. |
 
 ## File layout
@@ -169,6 +169,19 @@ Cooldowns are **per country**, not per player, and are stored in `countries.yml`
 survive restarts. Changing a country's path clears them. `broadcast: true` announces the use
 server-wide (`ability-broadcast`); recipients other than the user get `ability-received`.
 
+### `intrusion-stealth`
+
+```yaml
+- type: intrusion-stealth
+  delay-seconds: 20            # the alert waits this long after you step on foreign land
+```
+
+Delays the "someone is intruding" alert a citizen of this country sets off on someone else's
+land ([raids](CONFIG.md#raids)). Breaking, placing or opening something still alerts at once,
+and a breach charge always does. Delays from several tiers add up; the Thief class of the
+Skills plugin adds its own. Respects `scope` at the moment the player steps on the land. The
+shipped Shadows path gives 20, 45 and 90 seconds over its three tiers.
+
 ## Scopes
 
 Any buff takes `scope`, either one condition or a list — **all** listed conditions must hold:
@@ -207,6 +220,7 @@ Buffs from *all* unlocked tiers apply at once; nothing is replaced by a later ti
 | `claim-limit` | Summed. |
 | `era-cost` | Multiplied. |
 | `ability` | Each id is its own ability with its own cooldown. |
+| `intrusion-stealth` | Summed. |
 
 So a "+4 chunks" tier followed by a "+6 chunks" tier yields +10, and the tier text should say
 "+6 **more** chunks" to stay honest.
@@ -214,7 +228,7 @@ So a "+4 chunks" tier followed by a "+6 chunks" tier yields +10, and the tier te
 ## Recipes
 
 **Add a path.** Copy an existing block under `paths`, change the id, `display` and tier
-contents, `/countryadmin reload`. It shows up in `/path list` immediately.
+contents, `/country admin reload`. It shows up in `/path list` immediately.
 
 ```yaml
   faith:
@@ -256,11 +270,11 @@ as era displays in `eras.yml`).
 
 | Command | Who |
 | --- | --- |
-| `/path`, `/path list`, `/path info <path>` | Anyone (`/country path ...` and `/cpath` are the same). |
+| `/path`, `/path list`, `/path info <path>` | Anyone (`/country path ...` is the same). |
 | `/path choose <path>` | Leader, unless `settings.leader-only: false`. |
 | `/path use <ability>` | Any citizen of the country. |
-| `/countryadmin setpath <country> <path\|none>` | `countries.admin.setpath` |
-| `/countryadmin reload` | `countries.admin.reload` — re-reads `eras.yml`, `paths.yml` and all language files. |
+| `/country admin setpath <country> <path\|none>` | `ucucraft.countries.admin.setpath` |
+| `/country admin reload` | `ucucraft.countries.admin.reload` — re-reads `eras.yml`, `paths.yml` and all language files. |
 
 Country names with spaces work in every command and tab-complete word by word.
 
@@ -285,7 +299,7 @@ country; no path is ever assigned automatically.
 - Attribute and potion names are registry keys: `MAX_HEALTH` (not `GENERIC_MAX_HEALTH`),
   `HASTE` (not `FAST_DIGGING`), `STRENGTH` (not `INCREASE_DAMAGE`).
 - The unlock announcement fires on a real ascension (`/country era advance` or an automatic
-  one), not on `/countryadmin setera`.
+  one), not on `/country admin setera`.
 - A `MAX_HEALTH` buff scoped to your own land drops the extra hearts the moment a player
   steps off it — expected, and the reason to keep such buffs modest.
 - Warnings from a bad entry appear once at startup or reload in the server log, prefixed

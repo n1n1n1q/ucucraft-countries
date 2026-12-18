@@ -1,3 +1,4 @@
+prefix: "<dark_gray>[</dark_gray><light_purple>Paths</light_purple><dark_gray>]</dark_gray> "
 
 # --- paths ---
 path-disabled: "<red>Paths are disabled on this server."

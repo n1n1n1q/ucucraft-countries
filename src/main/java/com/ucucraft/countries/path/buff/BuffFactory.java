@@ -1,5 +1,6 @@
 package com.ucucraft.countries.path.buff;
 
+import com.ucucraft.countries.config.ConfigText;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
@@ -39,6 +40,7 @@ public final class BuffFactory {
             case "claim-limit" -> new ClaimBuff(section.getInt("flat", 0), section.getInt("per-member", 0));
             case "era-cost" -> new EraCostBuff(section.getDouble("multiplier", 1.0));
             case "ability" -> ability(section, scope);
+            case "intrusion-stealth" -> new StealthBuff(Math.max(0, section.getInt("delay-seconds", 0)), scope);
             default -> {
                 logger.warning("Unknown buff type '" + type + "' in paths.yml");
                 yield null;
@@ -118,7 +120,7 @@ public final class BuffFactory {
                         child.getInt("amplifier", 0), child.getInt("seconds", 30)));
             }
         }
-        return new AbilityBuff(id.toLowerCase(), section.getString("display", id), target,
+        return new AbilityBuff(id.toLowerCase(), ConfigText.display("ability." + id.toLowerCase(), section.getString("display", id)), target,
                 section.getDouble("radius", 16), section.getLong("cooldown-seconds", 0),
                 section.getBoolean("broadcast", false), effects, scope);
     }

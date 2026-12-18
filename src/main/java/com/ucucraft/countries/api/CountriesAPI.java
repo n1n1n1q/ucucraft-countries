@@ -58,4 +58,19 @@ public interface CountriesAPI {
     default boolean canBuild(Player player, Location location) {
         return canBuild(player.getUniqueId(), ChunkPos.of(location));
     }
+
+    /** The player's social rating, from 0 to the configured maximum. */
+    double getRating(UUID playerId);
+
+    /** Id of the player's rating tier, such as {@code neutral} or {@code hostile}. */
+    String getRatingTier(UUID playerId);
+
+    /** The country's rating: the average of its members'. 0 for an unknown country. */
+    double getCountryRating(UUID countryId);
+
+    /** Raid state of the country's land: {@code open}, {@code closed}, {@code grace} or {@code shield}. */
+    String getRaidState(UUID countryId);
+
+    /** Whether Countries counts this player as away from the keyboard. */
+    boolean isAfk(Player player);
 }

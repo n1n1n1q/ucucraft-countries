@@ -1,5 +1,6 @@
 package com.ucucraft.countries.path;
 
+import com.ucucraft.countries.config.ConfigText;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -54,8 +55,10 @@ public final class PathRegistry {
             if (section == null) {
                 continue;
             }
-            paths.add(new Path(id.toLowerCase(), section.getString("display", id),
-                    section.getStringList("description"), tiers(section, eras, factory, id)));
+            String key = "path." + id.toLowerCase();
+            paths.add(new Path(id.toLowerCase(), ConfigText.display(key + ".display", section.getString("display", id)),
+                    ConfigText.lines(key + ".description", section.getStringList("description")),
+                    tiers(section, eras, factory, id)));
         }
     }
 
@@ -83,8 +86,9 @@ public final class PathRegistry {
                     buffs.add(buff);
                 }
             }
-            tiers.add(new PathTier(eraId, era.getIndex(), tier.getString("display", eraId),
-                    tier.getStringList("description"), buffs));
+            String key = "path." + pathId.toLowerCase() + ".tiers." + eraId;
+            tiers.add(new PathTier(eraId, era.getIndex(), ConfigText.display(key + ".display", tier.getString("display", eraId)),
+                    ConfigText.lines(key + ".description", tier.getStringList("description")), buffs));
         }
         tiers.sort(Comparator.comparingInt(PathTier::getEraIndex));
         return tiers;

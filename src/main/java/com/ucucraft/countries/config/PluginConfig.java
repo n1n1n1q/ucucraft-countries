@@ -23,20 +23,8 @@ public final class PluginConfig {
         return cfg().getString("language", "en");
     }
 
-    /** MiniMessage prefix prepended to plugin messages. */
-    public String prefix() {
-        return cfg().getString("prefix.default", "");
-    }
 
-    /** Prefix for era messages; falls back to {@link #prefix()}. */
-    public String eraPrefix() {
-        return cfg().getString("prefix.eras", prefix());
-    }
 
-    /** Prefix for path messages; falls back to {@link #prefix()}. */
-    public String pathPrefix() {
-        return cfg().getString("prefix.paths", prefix());
-    }
 
     public long inviteDurationSeconds() {
         return cfg().getLong("invite.duration-seconds", 60);

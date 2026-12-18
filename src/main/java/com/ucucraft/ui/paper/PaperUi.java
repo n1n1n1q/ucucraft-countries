@@ -181,6 +181,12 @@ public final class PaperUi {
         return OpenResult.OPENED;
     }
 
+    /** Whether open would get past everything but the player's own copy of the pack. No side effects. */
+    public boolean canOpen(Player player) {
+        return paperSession(player) != null
+                || ((!overlay.settings().enabled() || overlay.offered()) && check(player) == null);
+    }
+
     /**
      * Menus are drawn only on the screen, so they wait for the overlay pack. A player who
      * declined it or whose download failed is offered it again. Only with the overlay turned

@@ -28,6 +28,7 @@ import com.ucucraft.countries.command.sub.VaultSub;
 import com.ucucraft.countries.model.Country;
 import com.ucucraft.countries.rank.RankPermission;
 import com.ucucraft.countries.vault.CountryVault;
+import com.ucucraft.ui.paper.MenuHost;
 import com.ucucraft.ui.paper.OverlaySettings;
 import com.ucucraft.ui.paper.PaperUi;
 import com.ucucraft.ui.paper.UiConfigLoader;
@@ -43,7 +44,7 @@ import net.kyori.adventure.text.Component;
  * com.ucucraft.ui); actions run the same subcommands as chat, and whatever they would print
  * shows up as a toast on the panel.
  */
-public final class Menus implements Listener {
+public final class Menus implements Listener, MenuHost {
 
     final Services services;
     private final CountryCommand commands;
@@ -150,17 +151,28 @@ public final class Menus implements Listener {
     /** Opens the hall, then the given screen on top of it so going back leads to the hall. */
     private void open(Player player, Function<MenuContext, Screen> then) {
         MenuContext context = context(player.getUniqueId());
-        PaperUi.OpenResult result = paper.open(player, new HallScreen(context), texts());
+        UiSession session = openMenu(player, new HallScreen(context));
+        if (session != null && then != null) session.push(then.apply(context));
+    }
+
+    @Override
+    public boolean canOpen(Player player) {
+        return paper.canOpen(player);
+    }
+
+    @Override
+    public UiSession openMenu(Player player, Screen root) {
+        PaperUi.OpenResult result = paper.open(player, root, texts());
         if (!result.opened()) {
-            services.messages.send(player, "ui-open-" + result.name().toLowerCase().replace('_', '-'));
-            return;
+            services.messages.send(player, "ui-open-" + result.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'));
+            return null;
         }
-        if (then != null) {
-            UiSession session = paper.session(player);
-            if (session != null) {
-                session.push(then.apply(context));
-            }
-        }
+        return paper.session(player);
+    }
+
+    @Override
+    public UiSession currentMenu(Player player) {
+        return paper.session(player);
     }
 
     // ---- shared plumbing ----

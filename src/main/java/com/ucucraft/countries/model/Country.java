@@ -33,6 +33,9 @@ public final class Country {
     private long eraSince = System.currentTimeMillis();
     private String pathId;
     private long pathSince;
+    private long founded;
+    private boolean graceEnded;
+    private long shieldUntil;
 
     public Country(UUID id, String name, UUID leader) {
         this.id = id;
@@ -164,6 +167,33 @@ public final class Country {
 
     public void setPathSince(long pathSince) {
         this.pathSince = pathSince;
+    }
+
+    /** Epoch millis the country was founded; 0 for countries older than the raid rules. */
+    public long getFounded() {
+        return founded;
+    }
+
+    public void setFounded(long founded) {
+        this.founded = founded;
+    }
+
+    /** True once the country gave up its founding grace by raiding someone. */
+    public boolean isGraceEnded() {
+        return graceEnded;
+    }
+
+    public void setGraceEnded(boolean graceEnded) {
+        this.graceEnded = graceEnded;
+    }
+
+    /** Epoch millis until which the land stays closed after a raid; 0 for none. */
+    public long getShieldUntil() {
+        return shieldUntil;
+    }
+
+    public void setShieldUntil(long shieldUntil) {
+        this.shieldUntil = shieldUntil;
     }
 
     /** Ability id to the epoch millis it was last used. */

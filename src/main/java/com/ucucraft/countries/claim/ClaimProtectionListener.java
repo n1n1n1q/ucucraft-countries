@@ -1,18 +1,25 @@
 package com.ucucraft.countries.claim;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockState;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.Container;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Bed;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Hanging;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBurnEvent;
@@ -23,6 +30,7 @@ import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
@@ -32,10 +40,12 @@ import org.bukkit.event.block.BlockBreakEvent;
 import com.ucucraft.countries.Services;
 import com.ucucraft.countries.api.ChunkPos;
 import com.ucucraft.countries.model.Country;
+import com.ucucraft.countries.raid.RaidAction;
+import com.ucucraft.countries.raid.RaidState;
 
 public final class ClaimProtectionListener implements Listener {
 
-    private static final String BYPASS_PERMISSION = "countries.admin.bypassclaim";
+    private static final String BYPASS_PERMISSION = "ucucraft.countries.admin.bypassclaim";
 
     private final Services services;
     private final Map<UUID, Long> lastMessage = new HashMap<>();
@@ -60,13 +70,21 @@ public final class ClaimProtectionListener implements Listener {
         return owner;
     }
 
-    private boolean blocked(Player player, Block block) {
+    /** True when the outsider is stopped; open land lets raiders through within the allow switches. */
+    private boolean blocked(Player player, Block block, RaidAction action) {
         Country owner = restrictedOwner(player, ChunkPos.of(block.getLocation()));
-        if (owner == null) {
+        if (owner == null || services.raids.permits(player, owner, action)) {
             return false;
         }
-        notify(player, owner, "claim-protected");
+        notify(player, owner, services.raids.denyKey(player, owner, action));
         return true;
+    }
+
+    /** The outsider owner of the block's land when the action went through as a raid, else null. */
+    private Country raided(Player player, Block block) {
+        UUID ownerId = services.claims.ownerOf(ChunkPos.of(block.getLocation()));
+        Country owner = ownerId != null ? services.countries.getById(ownerId) : null;
+        return owner == null || services.raids.exempt(player, owner) ? null : owner;
     }
 
     private void notify(Player player, Country owner, String key) {
@@ -80,29 +98,33 @@ public final class ClaimProtectionListener implements Listener {
         services.messages.send(player, key, "country", name);
     }
 
+    private static boolean isContainer(Block block) {
+        return block.getState(false) instanceof Container;
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
         if (!services.config.claimProtectionBuild()) {
             return;
         }
-        if (blocked(event.getPlayer(), event.getBlock())) {
+        Block block = event.getBlock();
+        if (blocked(event.getPlayer(), block, isContainer(block) ? RaidAction.BREAK_CONTAINER : RaidAction.BREAK)) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
-        if (!services.config.claimProtectionBuild()) {
+        if (!services.config.claimProtectionBuild() || services.breach.isCharge(event.getItemInHand())) {
             return;
         }
-        if (blocked(event.getPlayer(), event.getBlock())) {
+        if (blocked(event.getPlayer(), event.getBlock(), RaidAction.PLACE)) {
             event.setCancelled(true);
         }
     }
 
     private boolean isProtectedInteraction(Block block) {
-        BlockState state = block.getState();
-        if (state instanceof Container) {
+        if (isContainer(block)) {
             return true;
         }
         return Tag.DOORS.isTagged(block.getType())
@@ -121,7 +143,8 @@ public final class ClaimProtectionListener implements Listener {
                 || !isProtectedInteraction(event.getClickedBlock())) {
             return;
         }
-        if (blocked(event.getPlayer(), event.getClickedBlock())) {
+        Block block = event.getClickedBlock();
+        if (blocked(event.getPlayer(), block, isContainer(block) ? RaidAction.CONTAINER : RaidAction.DOOR)) {
             event.setCancelled(true);
         }
     }
@@ -131,7 +154,7 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionBuckets()) {
             return;
         }
-        if (blocked(event.getPlayer(), event.getBlock())) {
+        if (blocked(event.getPlayer(), event.getBlock(), RaidAction.BUCKET)) {
             event.setCancelled(true);
         }
     }
@@ -141,7 +164,7 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionBuckets()) {
             return;
         }
-        if (blocked(event.getPlayer(), event.getBlock())) {
+        if (blocked(event.getPlayer(), event.getBlock(), RaidAction.BUCKET)) {
             event.setCancelled(true);
         }
     }
@@ -151,17 +174,29 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionBuild() || !(event.getRemover() instanceof Player player)) {
             return;
         }
-        if (blocked(player, event.getEntity().getLocation().getBlock())) {
+        if (blocked(player, event.getEntity().getLocation().getBlock(), RaidAction.ENTITY)) {
             event.setCancelled(true);
         }
     }
 
+    /** Vanilla explosions spare claimed land unless it is open and the explosions switch is on. */
+    private boolean spared(Block block) {
+        UUID ownerId = services.claims.ownerOf(ChunkPos.of(block.getLocation()));
+        if (ownerId == null) {
+            return false;
+        }
+        Country owner = services.countries.getById(ownerId);
+        return owner == null || !services.raids.settings().enabled()
+                || !services.raids.settings().allows(RaidAction.EXPLOSION)
+                || services.raids.state(owner) != RaidState.OPEN;
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent event) {
-        if (!services.config.claimProtectionExplosions()) {
+        if (!services.config.claimProtectionExplosions() || services.breach.isChargeEntity(event.getEntity())) {
             return;
         }
-        event.blockList().removeIf(block -> services.claims.ownerOf(ChunkPos.of(block.getLocation())) != null);
+        event.blockList().removeIf(this::spared);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -169,7 +204,7 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionExplosions()) {
             return;
         }
-        event.blockList().removeIf(block -> services.claims.ownerOf(ChunkPos.of(block.getLocation())) != null);
+        event.blockList().removeIf(this::spared);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -177,9 +212,18 @@ public final class ClaimProtectionListener implements Listener {
         if (!services.config.claimProtectionFire()) {
             return;
         }
-        if (services.claims.ownerOf(ChunkPos.of(event.getBlock().getLocation())) != null) {
-            event.setCancelled(true);
+        UUID ownerId = services.claims.ownerOf(ChunkPos.of(event.getBlock().getLocation()));
+        if (ownerId == null) {
+            return;
         }
+        Player player = event.getPlayer();
+        Country owner = services.countries.getById(ownerId);
+        if (player != null && owner != null && !owner.isMember(player.getUniqueId())
+                && services.raids.permits(player, owner, RaidAction.FIRE)) {
+            services.raids.acted(player, owner, RaidAction.FIRE);
+            return;
+        }
+        event.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -212,6 +256,97 @@ public final class ClaimProtectionListener implements Listener {
         }
     }
 
+    // ---- what raids did, once nothing else cancelled it ----
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void recordBreak(BlockBreakEvent event) {
+        Player player = event.getPlayer();
+        Block block = event.getBlock();
+        Country owner = raided(player, block);
+        if (owner == null) {
+            return;
+        }
+        services.raids.acted(player, owner, isContainer(block) ? RaidAction.BREAK_CONTAINER : RaidAction.BREAK);
+        if (services.raids.settings().restoreEnabled()) {
+            event.setDropItems(false);
+            event.setExpToDrop(0);
+            for (Block part : parts(block)) {
+                services.raids.journal().record(owner.getId(), part, part.getState(), Material.AIR.createBlockData());
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void recordPlace(BlockPlaceEvent event) {
+        Player player = event.getPlayer();
+        Block block = event.getBlockPlaced();
+        Country owner = raided(player, block);
+        if (owner == null) {
+            return;
+        }
+        services.raids.acted(player, owner, RaidAction.PLACE);
+        if (services.raids.settings().restoreEnabled()) {
+            services.raids.journal().record(owner.getId(), block, event.getBlockReplacedState(), block.getBlockData());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void recordInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null
+                || event.useInteractedBlock() == org.bukkit.event.Event.Result.DENY
+                || !isProtectedInteraction(event.getClickedBlock())) {
+            return;
+        }
+        Country owner = raided(event.getPlayer(), event.getClickedBlock());
+        if (owner != null) {
+            services.raids.acted(event.getPlayer(), owner,
+                    isContainer(event.getClickedBlock()) ? RaidAction.CONTAINER : RaidAction.DOOR);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void recordBucket(PlayerBucketEmptyEvent event) {
+        Country owner = raided(event.getPlayer(), event.getBlock());
+        if (owner != null) {
+            services.raids.acted(event.getPlayer(), owner, RaidAction.BUCKET);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void recordHanging(HangingBreakByEntityEvent event) {
+        if (event.getRemover() instanceof Player player) {
+            Country owner = raided(player, event.getEntity().getLocation().getBlock());
+            if (owner != null) {
+                services.raids.acted(player, owner, RaidAction.ENTITY);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void recordDeath(PlayerDeathEvent event) {
+        services.raids.killed(event.getEntity(), event.getEntity().getKiller());
+    }
+
+    /** The block and the other half of a door, tall plant or bed, which break with it. */
+    private static List<Block> parts(Block block) {
+        List<Block> parts = new ArrayList<>(2);
+        parts.add(block);
+        BlockData data = block.getBlockData();
+        if (data instanceof Bisected bisected) {
+            Block other = block.getRelative(bisected.getHalf() == Bisected.Half.TOP ? BlockFace.DOWN : BlockFace.UP);
+            if (other.getType() == block.getType()) {
+                parts.add(other);
+            }
+        } else if (data instanceof Bed bed) {
+            BlockFace toOther = bed.getPart() == Bed.Part.HEAD ? bed.getFacing().getOppositeFace() : bed.getFacing();
+            Block other = block.getRelative(toOther);
+            if (other.getType() == block.getType()) {
+                parts.add(other);
+            }
+        }
+        return parts;
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
         Entity damager = event.getDamager();
@@ -223,7 +358,7 @@ public final class ClaimProtectionListener implements Listener {
         }
         if (services.config.claimProtectionBuild() && damager instanceof Player attacker
                 && (victim instanceof Hanging || victim instanceof ArmorStand)) {
-            if (blocked(attacker, victim.getLocation().getBlock())) {
+            if (blocked(attacker, victim.getLocation().getBlock(), RaidAction.ENTITY)) {
                 event.setCancelled(true);
             }
         }

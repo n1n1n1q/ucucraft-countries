@@ -41,8 +41,11 @@ public final class CountryCommand implements TabExecutor {
     private final Services services;
     private final Map<String, SubCommand> subs = new LinkedHashMap<>();
 
+    private final AdminCommand admin;
+
     public CountryCommand(Services services) {
         this.services = services;
+        this.admin = new AdminCommand(services);
         register(new CreateSub(services));
         register(new InviteSub(services));
         register(new AcceptSub(services));
@@ -59,6 +62,8 @@ public final class CountryCommand implements TabExecutor {
         register(new AllianceSub(services));
         register(new WarSub(services));
         register(new PeaceSub(services));
+        register(new com.ucucraft.countries.command.sub.RaidSub(services));
+        register(new com.ucucraft.countries.command.sub.RatingSub(services));
         register(new RankSub(services, true));
         register(new RankSub(services, false));
         register(new KickSub(services));
@@ -75,6 +80,9 @@ public final class CountryCommand implements TabExecutor {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command,
                              @NotNull String label, @NotNull String[] args) {
+        if (args.length > 0 && "admin".equalsIgnoreCase(args[0])) {
+            return admin.onCommand(sender, command, label, Arrays.copyOfRange(args, 1, args.length));
+        }
         if (!(sender instanceof Player player)) {
             services.messages.send(sender, "player-only");
             return true;
@@ -104,12 +112,19 @@ public final class CountryCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                       @NotNull String label, @NotNull String[] args) {
+        boolean isAdmin = sender.hasPermission(AdminCommand.ADMIN);
+        if (args.length > 1 && "admin".equalsIgnoreCase(args[0])) {
+            return isAdmin ? admin.onTabComplete(sender, command, label, Arrays.copyOfRange(args, 1, args.length)) : List.of();
+        }
         if (!(sender instanceof Player player)) {
-            return List.of();
+            return args.length == 1 && isAdmin && "admin".startsWith(args[0].toLowerCase()) ? List.of("admin") : List.of();
         }
         if (args.length == 1) {
             List<String> result = new ArrayList<>();
             String prefix = args[0].toLowerCase();
+            if (isAdmin && "admin".startsWith(prefix)) {
+                result.add("admin");
+            }
             for (String name : subs.keySet()) {
                 if (name.startsWith(prefix)) {
                     result.add(name);
@@ -128,8 +143,11 @@ public final class CountryCommand implements TabExecutor {
         services.messages.sendRaw(player, "help-header");
         for (String key : new String[]{"create", "invite", "accept", "leave",
                 "disband", "rename", "info", "list", "registry", "promote", "demote", "kick", "flag",
-                "era", "path", "claim", "unclaim", "map", "vault", "ally", "war", "peace"}) {
+                "era", "path", "claim", "unclaim", "map", "vault", "ally", "war", "peace", "raid", "rating"}) {
             services.messages.sendRaw(player, "help-" + key);
+        }
+        if (player.hasPermission(AdminCommand.ADMIN)) {
+            services.messages.sendRaw(player, "help-admin");
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.ucucraft.countries.era.requirement;
 
+import com.ucucraft.countries.config.ConfigText;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -70,7 +71,7 @@ public final class RequirementFactory {
             logger.warning("Admin requirement without an 'id' in eras.yml");
             return null;
         }
-        return new AdminRequirement(id, section.getString("display", id));
+        return new AdminRequirement(id, ConfigText.display("requirement." + id, section.getString("display", id)));
     }
 
     private Requirement statistic(ConfigurationSection section) {
