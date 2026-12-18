@@ -310,4 +310,4 @@ Current era payments and the regional enchanting-table recipe are in the [progre
 
 ## BlockShips fleet access
 
-Use the UCUCraft BlockShips build with DefCoreLib. The mapping under `blockships.eras` in Countries config applies to player recipes, claimed crafters, launch, assembly and piloting. Wilderness crafters and players without a country use the first era. Unknown configured era IDs lock their entries. Passengers can ride at any era. [Fleet tiers](https://github.com/n1n1n1q/ucucraft-map/blob/main/PROGRESSION.md#ships-on-the-current-ladder)
+Use the UCUCraft BlockShips build with DefCoreLib. The mapping under `blockships.eras` in Countries config applies to player recipes, claimed crafters, launch, assembly and piloting. Wilderness crafters and players without a country use the first era. Unknown configured era IDs lock their entries. Passengers can ride at any era. [Fleet tiers](https://github.com/ucucraft/ucucraft-map/blob/main/PROGRESSION.md#ships-on-the-current-ladder)
