@@ -30,25 +30,46 @@ public final class Messages {
         this.folder = folder;
     }
 
-    public void load(String language, String prefix) {
-        this.prefix = prefix;
+    /**
+     * Loads {@code <folder>/<language>.yml}. Keys missing from the server copy come from the bundled
+     * file of that language, then English, and are written into the server copy. The chat prefix is
+     * the file's {@code prefix} key.
+     */
+    public void load(String language) {
         File dir = new File(plugin.getDataFolder(), folder);
         if (!dir.exists()) {
             dir.mkdirs();
         }
         String fallback = folder + "/en.yml";
         String resource = folder + "/" + language + ".yml";
+        if (plugin.getResource(resource) == null) {
+            resource = fallback;
+        }
         File file = new File(plugin.getDataFolder(), resource);
         if (!file.exists()) {
-            if (plugin.getResource(resource) != null) {
-                plugin.saveResource(resource, false);
-            } else {
-                plugin.saveResource(fallback, false);
-                file = new File(plugin.getDataFolder(), fallback);
-            }
+            plugin.saveResource(resource, false);
         }
         this.lang = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration bundled = loadBundled(resource);
         this.defaults = loadBundled(fallback);
+        lang.setDefaults(bundled);
+        lang.options().copyDefaults(true);
+        try {
+            lang.save(file);
+        } catch (java.io.IOException e) {
+            plugin.getLogger().warning("Could not update " + file + ": " + e.getMessage());
+        }
+        this.prefix = raw("prefix");
+        ConfigText.register(this);
+    }
+
+    /** A translation the language file gives for config text (era, path, rank names), or null. */
+    String override(String key) {
+        return lang != null && lang.isString(key) ? lang.getString(key) : null;
+    }
+
+    java.util.List<String> overrideLines(String key) {
+        return lang != null && lang.isList(key) ? lang.getStringList(key) : null;
     }
 
     private YamlConfiguration loadBundled(String resource) {

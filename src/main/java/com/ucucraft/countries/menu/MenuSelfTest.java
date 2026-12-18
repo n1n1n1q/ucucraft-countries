@@ -40,7 +40,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 
 /**
- * /countryadmin uitest: checks the menus on the live server. First every screen is drawn off
+ * /country admin uitest: checks the menus on the live server. First every screen is drawn off
  * screen from the server's real data and checked for visual bugs, then leftover entities are
  * counted. With "live", the sender's own menu is opened and put through an inventory, an effect
  * and closing, checking after each step that the menu reacted and nothing was left behind.
@@ -185,7 +185,7 @@ final class MenuSelfTest {
         if (strays.isEmpty()) {
             pass("no leftover menu entities (" + paper.entityCount() + " in use by " + paper.openCount() + " open menus)");
         } else {
-            fail(strays.size() + " leftover menu entities; /countryadmin uitest purge removes them");
+            fail(strays.size() + " leftover menu entities; /country admin uitest purge removes them");
         }
     }
 

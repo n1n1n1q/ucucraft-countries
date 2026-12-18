@@ -45,7 +45,7 @@ import com.ucucraft.countries.raid.RaidState;
 
 public final class ClaimProtectionListener implements Listener {
 
-    private static final String BYPASS_PERMISSION = "countries.admin.bypassclaim";
+    private static final String BYPASS_PERMISSION = "ucucraft.countries.admin.bypassclaim";
 
     private final Services services;
     private final Map<UUID, Long> lastMessage = new HashMap<>();

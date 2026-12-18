@@ -1,5 +1,6 @@
 package com.ucucraft.countries;
 
+import com.ucucraft.countries.config.ConfigText;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.plugin.ServicePriority;
@@ -11,7 +12,6 @@ import com.ucucraft.countries.claim.ClaimManager;
 import com.ucucraft.countries.claim.ClaimProtectionListener;
 import com.ucucraft.countries.claim.ClaimStorage;
 import com.ucucraft.countries.command.AcceptCommand;
-import com.ucucraft.countries.command.AdminCommand;
 import com.ucucraft.countries.command.CountryCommand;
 import com.ucucraft.countries.command.PathCommand;
 import com.ucucraft.countries.api.ShipEraAccess;
@@ -59,6 +59,7 @@ public final class CountriesPlugin extends JavaPlugin {
     private RatingManager ratings;
     private RestoreJournal journal;
     private BreachCharge breach;
+    private com.ucucraft.countries.raid.RaidManager raids;
 
     @Override
     public void onEnable() {
@@ -72,11 +73,11 @@ public final class CountriesPlugin extends JavaPlugin {
 
         PluginConfig config = new PluginConfig(this);
         Messages messages = new Messages(this);
-        messages.load(config.language(), config.prefix());
+        messages.load(config.language());
         Messages eraMessages = new Messages(this, "lang/eras");
-        eraMessages.load(config.language(), config.eraPrefix());
+        eraMessages.load(config.language());
         Messages pathMessages = new Messages(this, "lang/paths");
-        pathMessages.load(config.language(), config.pathPrefix());
+        pathMessages.load(config.language());
 
         vaults = new VaultManager(config, new VaultStorage(this));
         vaults.load();
@@ -114,6 +115,7 @@ public final class CountriesPlugin extends JavaPlugin {
         journal.scheduleAll(System.currentTimeMillis() + raidSettings.restoreDelayMillis());
         services.ratings = ratings;
         services.raids = new RaidManager(services, raidSettings, afk, ratings, journal);
+        raids = services.raids;
         services.breach = new BreachCharge(services);
         services.breach.registerRecipe();
         breach = services.breach;
@@ -162,7 +164,6 @@ public final class CountriesPlugin extends JavaPlugin {
         bind("country", countryCommand);
         bind("accept", new AcceptCommand(services));
         bind("path", new PathCommand(services));
-        bind("countryadmin", new AdminCommand(services));
 
         getServer().getScheduler().runTaskTimer(this, () -> eras.tickActivity(getServer().getOnlinePlayers()), 1200L, 1200L);
 
@@ -186,6 +187,9 @@ public final class CountriesPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (raids != null) {
+            raids.shutdown();
+        }
         if (menus != null) {
             menus.shutdown();
         }

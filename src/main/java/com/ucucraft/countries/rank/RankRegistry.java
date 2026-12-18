@@ -1,5 +1,6 @@
 package com.ucucraft.countries.rank;
 
+import com.ucucraft.countries.config.ConfigText;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -40,7 +41,7 @@ public final class RankRegistry {
             if (ranks.isEmpty()) {
                 permissions = EnumSet.allOf(RankPermission.class);
             }
-            ranks.add(new Rank(id.toLowerCase(), ranks.size(), section.getString("display", id), Set.copyOf(permissions)));
+            ranks.add(new Rank(id.toLowerCase(), ranks.size(), ConfigText.display("rank." + id.toLowerCase(), section.getString("display", id)), Set.copyOf(permissions)));
         }
         if (ranks.size() < 2) {
             logger.warning("config.yml needs at least two ranks; using leader and member");

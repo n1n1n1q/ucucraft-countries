@@ -7,49 +7,44 @@ description: Countries, claims, diplomacy, shared vaults, and era-based equipmen
 softdepend: [PlaceholderAPI, dynmap, Titles, AntiAFKPlus, Essentials]
 commands:
   country:
-    description: Manage countries.
+    description: Your country, its land, diplomacy and raids; admin tools under /country admin.
     aliases: [c]
-    usage: /country [create|invite|accept|leave|disband|rename|info|list|registry|promote|demote|kick|flag|era|path|claim|unclaim|map|vault|ally|war|peace|raid|rating]
+    usage: /country [help|create|invite|accept|leave|disband|rename|info|list|registry|promote|demote|kick|flag|era|path|claim|unclaim|map|vault|ally|war|peace|raid|rating|admin]
   accept:
-    description: Accept a pending country invite.
+    description: Accept a pending country invite (same as /country accept).
     usage: /accept <player>
   path:
-    description: Choose and inspect your country's path.
-    aliases: [cpath]
+    description: Choose and inspect your country's path (same as /country path).
     usage: /path [list|info <path>|choose <path>|use <ability>]
-  countryadmin:
-    description: Administrate country eras and criteria.
-    aliases: [ca]
-    usage: /countryadmin <complete|revoke|setera|setpath|reload|uitest|rating|grace|shield|breach> ...
 permissions:
-  countries.use:
-    description: Access to base country commands.
+  ucucraft.countries.use:
+    description: Player commands.
     default: true
-  countries.admin:
-    description: Full administrative access.
+  ucucraft.countries.admin:
+    description: Every /country admin command and claim bypass.
     default: op
     children:
-      countries.admin.criteria: true
-      countries.admin.setera: true
-      countries.admin.setpath: true
-      countries.admin.reload: true
-      countries.admin.bypassclaim: true
-      countries.admin.raids: true
-  countries.admin.raids:
-    description: Set ratings, grace and shields, and hand out breach charges.
+      ucucraft.countries.admin.criteria: true
+      ucucraft.countries.admin.setera: true
+      ucucraft.countries.admin.setpath: true
+      ucucraft.countries.admin.reload: true
+      ucucraft.countries.admin.bypassclaim: true
+      ucucraft.countries.admin.raids: true
+  ucucraft.countries.admin.raids:
+    description: /country admin rating, grace, shield and breach.
     default: op
-  countries.admin.criteria:
-    description: Complete or revoke admin era criteria.
+  ucucraft.countries.admin.criteria:
+    description: /country admin complete and revoke, for admin era criteria.
     default: op
-  countries.admin.setera:
-    description: Set a country's era directly.
+  ucucraft.countries.admin.setera:
+    description: /country admin setera.
     default: op
-  countries.admin.setpath:
-    description: Set a country's path directly.
+  ucucraft.countries.admin.setpath:
+    description: /country admin setpath.
     default: op
-  countries.admin.reload:
-    description: Reload era and language files.
+  ucucraft.countries.admin.reload:
+    description: /country admin reload and uitest.
     default: op
-  countries.admin.bypassclaim:
+  ucucraft.countries.admin.bypassclaim:
     description: Bypass land claim protection.
     default: op

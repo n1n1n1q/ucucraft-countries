@@ -1,5 +1,6 @@
 package com.ucucraft.countries.raid;
 
+import net.kyori.adventure.bossbar.BossBar;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,7 +36,7 @@ import com.ucucraft.countries.rating.RatingSettings;
  */
 public final class RaidManager {
 
-    public static final String BYPASS_PERMISSION = "countries.admin.bypassclaim";
+    public static final String BYPASS_PERMISSION = "ucucraft.countries.admin.bypassclaim";
     /** A breach on closed land keeps the raid going at least this long, even with no linger. */
     private static final long MIN_BREACH_WINDOW = 60_000L;
 
@@ -50,6 +51,7 @@ public final class RaidManager {
     private final Map<UUID, Map<UUID, Intrusion>> intrusions = new HashMap<>();
     /** "country:intruder" to the time its alert cooldown ends. */
     private final Map<String, Long> alertCooldowns = new HashMap<>();
+    private final RaidBars bars = new RaidBars();
 
     static final class Session {
         boolean defended;
@@ -338,7 +340,56 @@ public final class RaidManager {
         sessions.keySet().removeIf(id -> services.countries.getById(id) == null);
 
         updateIntrusions(present, now);
+        updateBars(present, now);
         alertCooldowns.values().removeIf(until -> until < now);
+    }
+
+    /**
+     * Boss bars while a raid touches a player. Members see one once an intruder has been
+     * announced, a breach charge went off or their land was damaged; raiders see one while they
+     * stand in land that is open or was just breached.
+     */
+    private void updateBars(Map<UUID, List<Player>> present, long now) {
+        if (!services.plugin.getConfig().getBoolean("raid.alerts.boss-bar", true)) {
+            bars.clear();
+            return;
+        }
+        Map<UUID, RaidBars.View> views = new HashMap<>();
+        long breachWindow = Math.max(settings.lingerMillis(), MIN_BREACH_WINDOW);
+        for (Country country : services.countries.all()) {
+            Session s = sessions.get(country.getId());
+            if (s == null || !s.active) {
+                continue;
+            }
+            boolean breach = s.lastBreach > 0 && now - s.lastBreach < breachWindow;
+            int seen = intruders(country);
+            if (seen > 0 || breach || s.raided) {
+                var title = services.messages.component(breach ? "raid-bar-breach" : "raid-bar-defend",
+                        "intruders", String.valueOf(seen));
+                float progress = breach ? 1f - (now - s.lastBreach) / (float) breachWindow : 1f;
+                for (Player member : online(country)) {
+                    views.put(member.getUniqueId(), new RaidBars.View(title, BossBar.Color.RED, progress));
+                }
+            }
+            List<Player> raiders = present.getOrDefault(country.getId(), List.of());
+            if (raiders.isEmpty() || (s.state != RaidState.OPEN && !breach)) {
+                continue;
+            }
+            boolean closing = s.state == RaidState.OPEN && !s.defended;
+            long left = Math.max(0, s.openUntil - now);
+            var title = services.messages.component(closing ? "raid-bar-raid-closing" : "raid-bar-raid",
+                    "country", country.getName(), "time", Durations.format(left));
+            float progress = closing && settings.lingerMillis() > 0 ? left / (float) settings.lingerMillis() : 1f;
+            for (Player raider : raiders) {
+                views.putIfAbsent(raider.getUniqueId(), new RaidBars.View(title, BossBar.Color.YELLOW, progress));
+            }
+        }
+        bars.show(views);
+    }
+
+    /** Hides every raid boss bar, for plugin shutdown. */
+    public void shutdown() {
+        bars.clear();
     }
 
     private void begin(Session s) {

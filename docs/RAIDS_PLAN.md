@@ -24,7 +24,7 @@ The state is computed every second per country from online players only. No chun
 
 Anyone who is not a member of the owning country. `raid.exempt` lists who can never raid: default
 `[ally]`. `neutral` limits raiding to enemies at war, `countryless` shuts out players without a
-country. `countries.admin.bypassclaim`
+country. `ucucraft.countries.admin.bypassclaim`
 keeps ignoring protection.
 
 ### What raiders may do on open land

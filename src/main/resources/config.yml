@@ -1,11 +1,6 @@
-# Language file to load from the lang/ folder (without extension).
+# Language files to load from lang/, lang/eras/ and lang/paths/ (en or uk). They also hold the
+# chat prefixes and may translate era, path, rank and rating tier names by id.
 language: en
-
-# Prefixes prepended to plugin messages (MiniMessage). Leave empty for none.
-prefix:
-  default: "<gray>[<aqua>Countries</aqua>]</gray> "
-  eras: "<gray>[<gold>Eras</gold>]</gray> "
-  paths: "<gray>[<light_purple>Paths</light_purple>]</gray> "
 
 invite:
   # How long a pending invite stays valid, in seconds.
@@ -136,6 +131,9 @@ raid:
     volume: 1.0
     # Tell citizens when their land opens and closes.
     state-changes: true
+    # A boss bar for citizens during a raid on their land (once an intruder is announced, a
+    # breach charge goes off or a block is damaged) and for raiders standing in open land.
+    boss-bar: true
   afk:
     # A citizen counts as AFK after this long without turning their view or doing anything
     # on purpose. AFK citizens don't keep land open. 0 turns AFK detection off.

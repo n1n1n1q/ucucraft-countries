@@ -1,0 +1,162 @@
+prefix: "<dark_gray>[</dark_gray><light_purple>Шляхи</light_purple><dark_gray>]</dark_gray> "
+
+# --- шляхи ---
+path-disabled: "<red>Шляхи на цьому сервері вимкнено."
+path-none-defined: "<red>Жодного шляху не задано."
+path-no-country: "<red>Щоб іти шляхом, потрібна країна."
+path-not-leader: "<red>Шлях обирає лише очільник країни."
+path-unknown: "<red>Шляху <yellow>{path}</yellow> немає. Скористайтеся <yellow>/country path list</yellow>."
+path-already-chosen: "<red>Ваша країна вже йде шляхом <white>{path}</white>, і цей вибір остаточний."
+path-chosen: "<green>Тепер ваша країна йде шляхом {path}<green>."
+path-announce-chosen: "<yellow>{country}</yellow> <gray>обирає</gray> {path}<gray>."
+path-choose-hint: "<gray>Оберіть шлях країни командою <yellow>/path choose <шлях></yellow>."
+
+path-current: "<gray>Шлях: <white>{path}"
+path-current-none: "<gray>Шлях: <white>немає</white> <gray>— оберіть його командою <yellow>/path choose <шлях></yellow>."
+path-tier-unlocked: "<green>[x]</green> {tier} <gray>({era})"
+path-tier-locked: "<red>[ ]</red> {tier} <gray>(відкриється в епоху {era})"
+path-tier-line: "  <gray>{text}"
+path-next-unlock: "<gray>Наступний рівень: {tier} <gray>в епоху <white>{era}</white>."
+path-no-more-tiers: "<gray>Усі рівні цього шляху відкрито."
+
+path-list-header: "<gray>--- <light_purple>Шляхи</light_purple> ---"
+path-list-entry: "<gray>- <yellow>{id}</yellow> {path}"
+path-list-current: "<gray>- <yellow>{id}</yellow> {path} <green><- ваш"
+path-list-line: "  <gray>{text}"
+path-list-footer: "<gray>Подробиці: <yellow>/path info <шлях></yellow>. Обрати: <yellow>/path choose <шлях></yellow>."
+path-info-header: "<gray>--- {path} <gray>---"
+
+path-buff-unlocked: "<green>{path} <green>відкриває рівень <white>{tier}</white>!"
+path-abilities-header: "<gray>Здібності:"
+path-ability-ready: "<gray>- {ability} <green>готово</green> <gray>(<yellow>/path use {id}</yellow>)"
+path-ability-cooling: "<gray>- {ability} <red>{time}</red>"
+
+ability-none: "<red>Ваш шлях поки не має здібностей."
+ability-unknown: "<red>Здібності <yellow>{ability}</yellow> немає."
+ability-cooldown: "<red>{ability} <red>буде готова лише через <white>{time}</white>."
+ability-unavailable: "<red>{ability} <red>зараз використати не можна."
+ability-used: "<green>Ви застосували {ability}<green> до громадян: <white>{targets}</white>."
+ability-received: "<green><yellow>{player}</yellow> застосовує {ability}<green>."
+ability-broadcast: "<yellow>{country}</yellow> <gray>застосовує</gray> {ability}<gray>!"
+
+usage-path: "<yellow>Використання: /path [list|info <шлях>|choose <шлях>|use <здібність>] <gray>(або /country path ...)"
+
+# --- адміністрування ---
+admin-path-set: "<green><yellow>{country}</yellow> тепер іде шляхом {path}<green>."
+admin-path-cleared: "<green><yellow>{country}</yellow> більше не йде жодним шляхом."
+admin-path-not-found: "<red>Шляху з id <yellow>{path}</yellow> немає."
+
+# --- Назви й описи з paths.yml (за id) ---
+path:
+  war:
+    display: "<red>Шлях війни</red>"
+    description:
+      - "<gray>Напад і оборона водночас: бийте сильніше, тримайте землю довше."
+    tiers:
+      copper-age:
+        display: "<gold>Основа</gold>"
+        description:
+          - "<gray>+1 до шкоди від атаки та швидше відновлення зброї"
+          - "<gray>+2 серця й +2 броні на власній землі"
+      gold-age:
+        display: "<yellow>Зростання</yellow>"
+        description:
+          - "<gray>-15% отриманої шкоди на власній землі, -50% від вибухів (стійкість до облоги)"
+          - "<gray>Згуртування: підсилює громадян поруч під час війни"
+      netherite-age:
+        display: "<dark_red>Вершина</dark_red>"
+        description:
+          - "<gray>+20% стійкості до відкидання під час війни"
+          - "<gray>Бойовий клич: підсилює всіх громадян у мережі під час війни"
+  shadows:
+    display: "<dark_purple>Шлях тіней</dark_purple>"
+    description:
+      - "<gray>Грабіжники й лазутчики: найшвидші в темряві, найнебезпечніші на чужій землі."
+    tiers:
+      copper-age:
+        display: "<gold>Основа</gold>"
+        description:
+          - "<gray>Рух навпочіпки майже зі швидкістю ходьби"
+          - "<gray>Швидші вночі"
+          - "<gray>Сповіщення про ваше вторгнення чекають 20 секунд"
+      gold-age:
+        display: "<yellow>Зростання</yellow>"
+        description:
+          - "<gray>Нічне бачення після смеркання"
+          - "<gray>+15% завданої шкоди на ворожій землі"
+          - "<gray>Сповіщення про вторгнення чекають на 25 секунд довше"
+      netherite-age:
+        display: "<dark_purple>Вершина</dark_purple>"
+        description:
+          - "<gray>Невидимість навпочіпки на чужій землі"
+          - "<gray>Завіса: ховає громадян поруч на п'ять хвилин"
+          - "<gray>Сповіщення про вторгнення чекають на 45 секунд довше"
+  industry:
+    display: "<gold>Шлях ремесла</gold>"
+    description:
+      - "<gray>Будівничі й шахтарі: більше здобичі з кожного удару, дешевші піднесення."
+    tiers:
+      copper-age:
+        display: "<gold>Основа</gold>"
+        description:
+          - "<gray>Квапливість на власній землі"
+          - "<gray>+25% видобутку руди"
+      gold-age:
+        display: "<yellow>Зростання</yellow>"
+        description:
+          - "<gray>Ресурсні вимоги епох на 10% дешевші"
+          - "<gray>+25% видобутку з кожного блока, квапливість II під землею"
+      netherite-age:
+        display: "<gold>Вершина</gold>"
+        description:
+          - "<gray>Ресурсні вимоги епох ще на 15% дешевші"
+          - "<gray>Ливарня: квапливість III і швидкість для всіх громадян у мережі"
+  trade:
+    display: "<green>Шлях торгівлі</green>"
+    description:
+      - "<gray>Купці й поселенці: найширші кордони й найбагатші каравани."
+    tiers:
+      copper-age:
+        display: "<gold>Основа</gold>"
+        description:
+          - "<gray>+4 чанки, +1 чанк за кожного громадянина"
+          - "<gray>Краща удача зі здобиччю"
+      gold-age:
+        display: "<yellow>Зростання</yellow>"
+        description:
+          - "<gray>Ще +6 чанків, ще +1 чанк за кожного громадянина"
+          - "<gray>Ресурсні вимоги епох на 10% дешевші"
+      netherite-age:
+        display: "<green>Вершина</green>"
+        description:
+          - "<gray>Ще +12 чанків, ще +2 чанки за кожного громадянина"
+          - "<gray>Караван: швидкість, квапливість і ситість для всіх громадян у мережі"
+  diplomacy:
+    display: "<aqua>Шлях дипломатії</aqua>"
+    description:
+      - "<gray>Миротворці: народ, якому важко зашкодити, доки він живе в мирі."
+    tiers:
+      copper-age:
+        display: "<gold>Основа</gold>"
+        description:
+          - "<gray>+1 серце"
+          - "<gray>-5% отриманої шкоди в мирний час"
+      gold-age:
+        display: "<yellow>Зростання</yellow>"
+        description:
+          - "<gray>-15% отриманої шкоди в мирний час, +4 чанки"
+          - "<gray>Ресурсні вимоги епох на 5% дешевші"
+      netherite-age:
+        display: "<aqua>Вершина</aqua>"
+        description:
+          - "<gray>Ще +2 серця в мирний час"
+          - "<gray>Злагода: регенерація й опір для всіх громадян у мережі"
+
+# --- Назви здібностей з paths.yml (за id) ---
+ability:
+  rally: "<red>Згуртування</red>"
+  warcry: "<dark_red>Бойовий клич</dark_red>"
+  veil: "<dark_purple>Завіса</dark_purple>"
+  foundry: "<gold>Ливарня</gold>"
+  caravan: "<green>Караван</green>"
+  concord: "<aqua>Злагода</aqua>"

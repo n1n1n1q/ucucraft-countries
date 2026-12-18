@@ -17,30 +17,25 @@ Keys added by a newer plugin version are merged into an existing `config.yml` on
 upgrading never loses comments-free defaults. Missing keys always fall back to the defaults
 listed below.
 
-`/countryadmin reload` re-reads `config.yml`, `eras.yml`, `paths.yml` and every language file.
+`/country admin reload` re-reads `config.yml`, `eras.yml`, `paths.yml` and every language file.
 Raid, breach and rating settings reload too, including the breach recipe. Values read once at startup need a **restart**: the invite sweep interval, the dynmap update
 interval, the path buff interval, and whether the PlaceholderAPI / dynmap / Titles hooks are
 registered at all.
 
-## Language and prefixes
+## Language
 
 ```yaml
 language: en
-prefix:
-  default: "<gray>[<aqua>Countries</aqua>]</gray> "
-  eras: "<gray>[<gold>Eras</gold>]</gray> "
-  paths: "<gray>[<light_purple>Paths</light_purple>]</gray> "
 ```
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `language` | `en` | Which `lang/<language>.yml` (and `lang/eras/`, `lang/paths/`) to load. Falls back to `en.yml` when the file is missing. |
-| `prefix.default` | `[Countries]` | MiniMessage prefix on country messages. Empty string = none. |
-| `prefix.eras` | `[Eras]` | Prefix for era, vault and admin messages; falls back to `prefix.default`. |
-| `prefix.paths` | `[Paths]` | Prefix for path and ability messages; falls back to `prefix.default`. |
+| `language` | `en` | Which `lang/<language>.yml` (and `lang/eras/`, `lang/paths/`) to load: `en` or `uk` ship. A language the plugin does not bundle falls back to English for missing keys. |
 
-Prefixes apply to `send`/`broadcast` messages, not to list headers and info lines, so tables
-stay clean.
+Chat prefixes are the `prefix` key at the top of each language file (an empty string means
+none). They apply to `send`/`broadcast` messages, not to list headers and info lines, so
+tables stay clean. Language files may also translate era, path, rank and rating tier names
+by id; see [README.md](README.md#messages).
 
 ## Country names and membership
 
@@ -230,7 +225,7 @@ claim:
 | `protection.fire` | `true` | Igniting, burning and fire spreading onto claimed land. |
 | `protection.mob-griefing` | `true` | Mobs changing claimed blocks (endermen, ravagers, sheep). |
 
-Members of the owning country are never restricted, and `countries.admin.bypassclaim`
+Members of the owning country are never restricted, and `ucucraft.countries.admin.bypassclaim`
 (op by default) ignores protection entirely. Explosions, fire and mob griefing are blocked on
 claimed land regardless of who triggered them.
 
@@ -285,6 +280,7 @@ raid:
     sound: "minecraft:block.bell.use"
     volume: 1.0
     state-changes: true
+    boss-bar: true
   afk:
     minutes: 5
     use-afk-plugins: true
@@ -317,6 +313,7 @@ raid:
 | `raid.alerts.cooldown-seconds` | `180` | One intruder alerts the same country at most this often. |
 | `raid.alerts.sound` / `volume` | bell | Played to each citizen with the alert; empty for silence. |
 | `raid.alerts.state-changes` | `true` | Tell citizens when their land opens and closes. |
+| `raid.alerts.boss-bar` | `true` | Boss bar for citizens while their land is raided and for raiders standing in open land. |
 | `raid.afk.minutes` | `5` | A citizen who hasn't turned their view or done anything on purpose for this long is AFK and doesn't keep land open. `0` turns AFK detection off. |
 | `raid.afk.use-afk-plugins` | `true` | Also trust AntiAFKPlus or EssentialsX AFK status when installed. |
 | `raid.grace.hours` | `72` | A new country is closed this long after founding, times its rating tier's `multiplier`. Countries founded before raids existed have no grace. |
@@ -370,7 +367,7 @@ breach:
 | `breach.era` | `iron-age` | Era id the crafter's country must have reached. Empty for none. |
 | `breach.recipe` | see above | Shaped recipe: up to three rows and a letter for each material. |
 
-Admins hand charges out with `/countryadmin breach [player] [amount]`.
+Admins hand charges out with `/country admin breach [player] [amount]`.
 
 ## Social rating
 
@@ -423,7 +420,7 @@ rating:
 | `tiers[].color` | | Colour name or `#hex`, given out by the `_color` placeholders for tab colouring. |
 
 Players hear when they move to another tier. Admins set a rating with
-`/countryadmin rating <player> [value]`.
+`/country admin rating <player> [value]`.
 
 ## Location titles
 

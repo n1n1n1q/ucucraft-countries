@@ -6,7 +6,7 @@
 #
 # Adding a path: copy any block under 'paths', give it a new id, display and tiers.
 # Moving a milestone: rename a tier key to another era id from eras.yml.
-# Retuning a buff: edit its numbers. /countryadmin reload applies everything live.
+# Retuning a buff: edit its numbers. /country admin reload applies everything live.
 #
 # Effect types:
 #   attribute    attribute: <Attribute>, amount: N, operation: add_number|add_scalar|multiply_scalar_1

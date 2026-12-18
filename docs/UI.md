@@ -41,7 +41,7 @@ The pack is offered with any other plugin's packs, not instead of them. Menus op
 is loaded. A player still downloading it is asked to wait a moment; one who declined it, or
 whose download failed, is told so and offered it again. Losing the pack while a menu is open
 closes the menu. Only with `overlay.enabled: false` do menus open in the world, floating in
-front of the player, for everyone. `/countryadmin uitest` prints the pack's hash, where it is
+front of the player, for everyone. `/country admin uitest` prints the pack's hash, where it is
 served from, and the sender's status.
 
 The pack targets resource pack format 104 (26.4). Another pack that replaces `core/text.vsh`,
@@ -119,7 +119,7 @@ server keeps the effects the whole time.
 ## Customising
 
 `plugins/Countries/ui.yml` holds the panel size, distance, safe screen area, input timing,
-interruption policies, sounds, colours and calibration. `/countryadmin reload` reads it again.
+interruption policies, sounds, colours and calibration. `/country admin reload` reads it again.
 Menus opened afterwards use the new values.
 
 Text lives in `lang/<language>.yml` under the `ui-*` keys. Write those keys as plain text,
@@ -152,7 +152,7 @@ The entity transformations assume the vanilla font (a space is 4 pixels and a li
 vanilla item models, drawn with the inventory (GUI) transform so flat items and blocks are the
 same size (`gui-item-unit`; the old `item-unit` key is no longer read). A resource pack that changes either can make backgrounds and text drift
 apart. Change the `calibration:` values in that case, then confirm the result with
-`/countryadmin uitest live`.
+`/country admin uitest live`.
 
 ## Performance
 
@@ -220,15 +220,15 @@ apart. Change the `calibration:` values in that case, then confirm the result wi
 
 On a live server:
 
-- `/countryadmin uitest` draws every screen from the server's real data for the sender (or the
+- `/country admin uitest` draws every screen from the server's real data for the sender (or the
   first online player), lints them, and counts menu entities that no open menu owns.
-- `/countryadmin uitest live` also opens the sender's menu and steps through opening an
+- `/country admin uitest live` also opens the sender's menu and steps through opening an
   inventory, closing it, receiving nausea, changing screens and closing. After each step it
   checks the menu state, that the entities match the frame, and that the seat and every entity
   are gone at the end.
-- `/countryadmin uitest purge` removes leftover menu entities.
-- `/countryadmin uitest open <player> [hub|land|countries]` opens a player's menu from the
-  console and prints their overlay status. `/countryadmin uitest look <player> <yaw> <pitch>`
+- `/country admin uitest purge` removes leftover menu entities.
+- `/country admin uitest open <player> [hub|land|countries]` opens a player's menu from the
+  console and prints their overlay status. `/country admin uitest look <player> <yaw> <pitch>`
   turns their view by that many degrees, as the mouse would, and prints what is hovered.
 
 The overlay was checked in a 26.4 client (Vulkan, macOS): the panel stays fixed while the view

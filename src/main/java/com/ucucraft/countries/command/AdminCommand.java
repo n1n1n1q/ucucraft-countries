@@ -17,7 +17,11 @@ import com.ucucraft.countries.era.requirement.Requirement;
 import com.ucucraft.countries.model.Country;
 import com.ucucraft.countries.path.Path;
 
+/** /country admin …: era criteria, paths, reload, menu tests and raid tools. Works from the console. */
 public final class AdminCommand implements TabExecutor {
+
+    public static final String ADMIN = "ucucraft.countries.admin";
+
 
     private final Services services;
 
@@ -65,7 +69,7 @@ public final class AdminCommand implements TabExecutor {
     }
 
     private void criteria(CommandSender sender, String[] args, boolean complete) {
-        if (denied(sender, "countries.admin.criteria")) {
+        if (denied(sender, "ucucraft.countries.admin.criteria")) {
             return;
         }
         if (args.length < 3) {
@@ -115,7 +119,7 @@ public final class AdminCommand implements TabExecutor {
     }
 
     private void setEra(CommandSender sender, String[] args) {
-        if (denied(sender, "countries.admin.setera")) {
+        if (denied(sender, "ucucraft.countries.admin.setera")) {
             return;
         }
         if (args.length < 3) {
@@ -141,7 +145,7 @@ public final class AdminCommand implements TabExecutor {
     }
 
     private void setPath(CommandSender sender, String[] args) {
-        if (denied(sender, "countries.admin.setpath")) {
+        if (denied(sender, "ucucraft.countries.admin.setpath")) {
             return;
         }
         if (args.length < 3) {
@@ -169,7 +173,7 @@ public final class AdminCommand implements TabExecutor {
     }
 
     private void uiTest(CommandSender sender, String[] args) {
-        if (denied(sender, "countries.admin.reload") || services.menus == null) {
+        if (denied(sender, "ucucraft.countries.admin.reload") || services.menus == null) {
             return;
         }
         if (args.length > 1 && "purge".equalsIgnoreCase(args[1])) {
@@ -209,9 +213,9 @@ public final class AdminCommand implements TabExecutor {
         services.menus.selfTest(sender, args.length > 1 && "live".equalsIgnoreCase(args[1]));
     }
 
-    /** /countryadmin rating <player> [value]: shows or sets a player's rating. */
+    /** /country admin rating <player> [value]: shows or sets a player's rating. */
     private void rating(CommandSender sender, String[] args) {
-        if (denied(sender, "countries.admin.raids")) {
+        if (denied(sender, "ucucraft.countries.admin.raids")) {
             return;
         }
         if (args.length < 2) {
@@ -236,9 +240,9 @@ public final class AdminCommand implements TabExecutor {
                 "tier", services.ratings.tier(target.getUniqueId()).display());
     }
 
-    /** /countryadmin grace <country> <hours|end>: grace counted from now, or ended. */
+    /** /country admin grace <country> <hours|end>: grace counted from now, or ended. */
     private void grace(CommandSender sender, String[] args) {
-        if (denied(sender, "countries.admin.raids")) {
+        if (denied(sender, "ucucraft.countries.admin.raids")) {
             return;
         }
         if (args.length < 3) {
@@ -271,9 +275,9 @@ public final class AdminCommand implements TabExecutor {
                 "state", services.messages.text("raid-state-" + services.raids.state(target).id()));
     }
 
-    /** /countryadmin shield <country> <minutes|end>. */
+    /** /country admin shield <country> <minutes|end>. */
     private void shield(CommandSender sender, String[] args) {
-        if (denied(sender, "countries.admin.raids")) {
+        if (denied(sender, "ucucraft.countries.admin.raids")) {
             return;
         }
         if (args.length < 3) {
@@ -300,9 +304,9 @@ public final class AdminCommand implements TabExecutor {
                 "state", services.messages.text("raid-state-" + services.raids.state(target).id()));
     }
 
-    /** /countryadmin breach [player] [amount]: hands out breach charges. */
+    /** /country admin breach [player] [amount]: hands out breach charges. */
     private void breach(CommandSender sender, String[] args) {
-        if (denied(sender, "countries.admin.raids")) {
+        if (denied(sender, "ucucraft.countries.admin.raids")) {
             return;
         }
         Player target = args.length >= 2 ? services.plugin.getServer().getPlayerExact(args[1])
@@ -326,10 +330,13 @@ public final class AdminCommand implements TabExecutor {
     }
 
     private void reload(CommandSender sender) {
-        if (denied(sender, "countries.admin.reload")) {
+        if (denied(sender, "ucucraft.countries.admin.reload")) {
             return;
         }
         services.plugin.reloadConfig();
+        services.messages.load(services.config.language());
+        services.eraMessages.load(services.config.language());
+        services.pathMessages.load(services.config.language());
         services.ranks.load(services.plugin.getConfig(), services.plugin.getLogger());
         var registry = services.eras.registry();
         var saved = new HashMap<Country, String>();
@@ -344,9 +351,6 @@ public final class AdminCommand implements TabExecutor {
         });
         services.countries.save();
         services.paths.registry().load(services.eras.registry());
-        services.messages.load(services.config.language(), services.config.prefix());
-        services.eraMessages.load(services.config.language(), services.config.eraPrefix());
-        services.pathMessages.load(services.config.language(), services.config.pathPrefix());
         services.ratings.settings(com.ucucraft.countries.rating.RatingSettings.parse(
                 services.plugin.getConfig(), services.plugin.getLogger()));
         services.raids.settings(com.ucucraft.countries.raid.RaidSettings.parse(
@@ -362,8 +366,9 @@ public final class AdminCommand implements TabExecutor {
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                       @NotNull String label, @NotNull String[] args) {
         if (args.length == 1) {
+            String typed = args[0].toLowerCase();
             return List.of("complete", "revoke", "setera", "setpath", "reload", "uitest",
-                    "rating", "grace", "shield", "breach");
+                    "rating", "grace", "shield", "breach").stream().filter(s -> s.startsWith(typed)).toList();
         }
         if (args.length == 2 && ("rating".equalsIgnoreCase(args[0]) || "breach".equalsIgnoreCase(args[0]))) {
             return null;

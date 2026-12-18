@@ -1,5 +1,6 @@
 package com.ucucraft.countries.era;
 
+import com.ucucraft.countries.config.ConfigText;
 import java.util.Set;
 import java.util.HexFormat;
 import java.security.MessageDigest;
@@ -78,7 +79,7 @@ public final class EraRegistry {
             Material icon = Material.matchMaterial(section.getString("icon", ""));
             if (icon == null || !icon.isItem()) icon = defaultIcon(id, section.getStringList("unlocks"));
             String sprite = section.getString("sprite", "block/" + icon.getKey().getKey());
-            eras.add(new Era(id, index, section.getString("display", id), requirements, baseLimit, chunksPerPlayer, caps,
+            eras.add(new Era(id, index, ConfigText.display("era." + id, section.getString("display", id)), requirements, baseLimit, chunksPerPlayer, caps,
                     icon, sprite));
             for (String name : section.getStringList("unlocks")) {
                 Material material = Material.matchMaterial(name);

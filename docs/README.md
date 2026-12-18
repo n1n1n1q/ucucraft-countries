@@ -33,16 +33,53 @@ A Paper (26.4) plugin for creating and managing countries.
 | `/country rating [player]` | A player's social rating and their country's. |
 | `/country ui size <0.5-1.5>` | Make your own menu panel smaller or larger. |
 
-`/c` is an alias for `/country`, `/cpath` for `/path`, and every `/path ...` form also
-works as `/country path ...`. Country names may contain spaces and tab-complete word by word.
+`/c` is an alias for `/country`. `/path ...` and `/accept` are short forms of
+`/country path ...` and `/country accept`. `/country help` lists every command. Country names
+may contain spaces and tab-complete word by word.
 
-Admin: `/countryadmin <complete|revoke|setera|setpath|reload|uitest|rating|grace|shield|breach> ...`. `uitest` checks the menus on
-the live server (see [UI.md](UI.md#testing)). `rating <player> [value]`, `grace <country> <hours|end>`,
-`shield <country> <minutes|end>` and `breach [player] [amount]` need `countries.admin.raids`.
+Admin: `/country admin <complete|revoke|setera|setpath|reload|uitest|rating|grace|shield|breach> ...`,
+from the console too. `uitest` checks the menus on the live server (see [UI.md](UI.md#testing)).
+
+## Permissions
+
+| Permission | Default | Grants |
+| --- | --- | --- |
+| `ucucraft.countries.use` | everyone | Player commands. |
+| `ucucraft.countries.admin` | op | Everything below. |
+| `ucucraft.countries.admin.criteria` | op | `/country admin complete` and `revoke` (admin era criteria). |
+| `ucucraft.countries.admin.setera` | op | `/country admin setera`. |
+| `ucucraft.countries.admin.setpath` | op | `/country admin setpath`. |
+| `ucucraft.countries.admin.reload` | op | `/country admin reload` and `uitest`. |
+| `ucucraft.countries.admin.raids` | op | `/country admin rating`, `grace`, `shield` and `breach`. |
+| `ucucraft.countries.admin.bypassclaim` | op | Build, fight and open containers on any land; never counts as an intruder. |
+
+What a citizen may do inside their own country (invite, claim, withdraw…) is set by rank
+permissions in `config.yml` (`ranks:`), not by server permissions.
+
+## Messages
+
+Every message lives in `lang/<language>.yml` (country, land, raids, menus),
+`lang/eras/<language>.yml` (eras, vault, admin) and `lang/paths/<language>.yml` (paths and
+abilities). English (`en`) and Ukrainian (`uk`) ship; `language:` in `config.yml` picks one.
+Each file starts with its chat prefix: `[Countries]` in aqua, `[Eras]` in gold, `[Paths]` in
+light purple (`[Країни]`, `[Епохи]`, `[Шляхи]` in Ukrainian). New keys are added to the server's
+files on start, so edits are kept.
+
+Names written in the configs are English. A language file may translate them by id:
+`era.<id>` (eras file), `path.<id>.display` / `.description` / `.tiers.<era>.display` /
+`.tiers.<era>.description` and `ability.<id>` (paths file), `rank.<id>`, `rating-tier.<id>`
+and `requirement.<id>` (main file). The bundled `uk` files translate all of them.
+
+| Where | What |
+| --- | --- |
+| Chat | Commands, invites, diplomacy, raid alerts, era and path news. |
+| Title | The country or wilderness name on crossing a border (`titles:` in `config.yml`). |
+| Boss bar | During a raid: citizens see "Raid on your land" with the intruder count (red, drains after a breach charge); raiders in open land see whose land it is and, with no defender near, how long it stays open (yellow). `raid.alerts.boss-bar: false` turns it off. |
+| Menus | The floating Charter Hall menus (`/country`). |
 
 ## Configuration
 
-- `config.yml` — language, message prefixes, invite and diplomacy timings, name rules, ranks,
+- `config.yml` — language, invite and diplomacy timings, name rules, ranks,
   announcements, page size, vault size, claim limits and protection, titles, placeholders,
   dynmap and the land map range (full reference: [CONFIG.md](CONFIG.md)).
 - `ui.yml` — menu panel size, distance, controls, interruption rules, sounds and colours
@@ -109,8 +146,8 @@ Every effect takes an optional `scope` — one condition or a list that must all
 `at-war`, `at-peace`, `day`, `night`, `sneaking`, `underground`. That is how "+2 hearts on
 your own land" or "invisible while sneaking on foreign soil" are expressed without code.
 
-Admins can override a choice with `/countryadmin setpath <country> <path|none>`;
-`/countryadmin reload` re-reads `paths.yml` live.
+Admins can override a choice with `/country admin setpath <country> <path|none>`;
+`/country admin reload` re-reads `paths.yml` live.
 
 **Full configuration reference: [PATHS.md](PATHS.md)** — every setting, every effect field and
 its default, stacking rules, and recipes for adding a path or moving a milestone.

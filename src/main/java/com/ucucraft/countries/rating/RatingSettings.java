@@ -1,5 +1,6 @@
 package com.ucucraft.countries.rating;
 
+import com.ucucraft.countries.config.ConfigText;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -89,7 +90,7 @@ public record RatingSettings(
                 logger.warning("rating.tiers: skipping a tier without an id");
                 continue;
             }
-            tiers.add(new Tier(id.toLowerCase(Locale.ROOT), t.getDouble("from", 0), t.getString("display", id),
+            tiers.add(new Tier(id.toLowerCase(Locale.ROOT), t.getDouble("from", 0), ConfigText.display("rating-tier." + id.toLowerCase(Locale.ROOT), t.getString("display", id)),
                     t.getString("color", "gray"), Math.max(0, t.getDouble("multiplier", 1.0)),
                     t.getBoolean("named-alerts", false)));
         }

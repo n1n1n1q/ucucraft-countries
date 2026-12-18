@@ -21,7 +21,7 @@
 #   active_minutes minutes: N   (one country minute per minute with an active member)
 #   time_in_era hours: N
 #   members     amount: N
-#   admin       id: <criteria-id>, display: "<text>"   (closed via /countryadmin complete)
+#   admin       id: <criteria-id>, display: "<text>"   (closed via /country admin complete)
 
 settings:
   # Index order used by saves from the six-era preset before era IDs were stored.

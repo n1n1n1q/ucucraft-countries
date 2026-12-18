@@ -1,5 +1,5 @@
 # Countries menus: a panel drawn with display entities, fixed on the player's screen by a small resource pack.
-# Reload with /countryadmin reload. Changes apply to menus opened afterwards.
+# Reload with /country admin reload. Changes apply to menus opened afterwards.
 # Full reference: docs/UI.md
 
 panel:
@@ -55,7 +55,7 @@ overlay:
   hide-hud: true
   pack:
     # Where players download the pack. Leave empty to serve it from this server.
-    # With a URL, upload the pack /countryadmin uitest names.
+    # With a URL, upload the pack /country admin uitest names.
     url: ""
     # Host name or address in the served pack's address. Empty uses the one players joined with.
     host: ""
