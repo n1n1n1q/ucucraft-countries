@@ -246,7 +246,7 @@ final class EntitySurface {
                     item.setItemStack(stack);
                 }
                 place(entity, EntityGeometry.item(pose, itemOp, config.calibration()),
-                        config.calibration().itemFlip());
+                        turnsItems(config.calibration()));
             }
         }
         if (animate && config.animationTicks() > 0) {
@@ -282,6 +282,17 @@ final class EntitySurface {
             }
         }
         return row.build();
+    }
+
+    /**
+     * Whether item displays get a half turn about y. The client's item display renderer turns
+     * every item half a turn before drawing it (26.4 {@code DisplayRenderer.ItemDisplayRenderer}),
+     * which leaves an item in its inventory pose facing away from the panel's viewer: flat items
+     * mirrored, blocks and heads seen from behind. The panel undoes that turn; the item-flip
+     * calibration adds one back for packs whose models face the other way.
+     */
+    static boolean turnsItems(UiConfig.Calibration cal) {
+        return !cal.itemFlip();
     }
 
     private void place(Display entity, Placement p, boolean flipY) {

@@ -113,6 +113,8 @@ calibration:
   text-pixel: 0.025
   space-advance: 4
   gui-item-unit: 1.0
+  # Items are turned to face the viewer; true leaves them as the client turns them (facing
+  # away), for packs whose item models face the other way.
   item-flip: false
   layer-depth: 0.06
   text-shift: 1.0

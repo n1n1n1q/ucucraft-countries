@@ -169,7 +169,10 @@ drawn behind it, in every hover state.
 
 The entity transformations assume the vanilla font (a space is 4 pixels and a line is 10) and
 vanilla item models, drawn with the inventory (GUI) transform so flat items and blocks are the
-same size (`gui-item-unit`; the old `item-unit` key is no longer read). A resource pack that changes either can make backgrounds and text drift
+same size (`gui-item-unit`; the old `item-unit` key is no longer read). The client's item display
+turns every item half a turn before drawing it, which would show icons from behind (flat items
+mirrored, heads from the back), so the panel turns them back; `item-flip: true` leaves the
+client's turn in place for packs whose models face the other way. A resource pack that changes either can make backgrounds and text drift
 apart. Change the `calibration:` values in that case, then confirm the result with
 `/country admin uitest live`.
 

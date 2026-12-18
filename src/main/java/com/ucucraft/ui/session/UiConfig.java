@@ -53,7 +53,8 @@ public record UiConfig(
      * @param spaceAdvance width of a space in the font, which sets a background-only rectangle's size
      * @param itemUnit     blocks an item covers at scale 1 in the GUI (inventory) transform, which
      *                     sizes flat items and blocks alike
-     * @param itemFlip     turn items half a turn, for packs whose models face the other way
+     * @param itemFlip     leave items as the client's item display turns them (facing away), for
+     *                     packs whose models face the other way; off undoes that turn
      * @param layerDepth   panel pixels between stacked layers
      * @param textShift    font pixels the client shifts text right of its anchor
      * @param itemDepth    depth kept for block items, as a share of their size, so they stay flat
