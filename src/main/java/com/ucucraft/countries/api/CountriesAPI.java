@@ -46,6 +46,9 @@ public interface CountriesAPI {
     /** Total chunks claimed across all countries. */
     int getClaimCount();
 
+    /** Position of an era id from eras.yml in the ladder, or -1 when no era has this id. */
+    int eraIndexOf(String eraId);
+
     Relation getRelation(UUID countryA, UUID countryB);
 
     default Relation getRelation(CountryView a, CountryView b) {

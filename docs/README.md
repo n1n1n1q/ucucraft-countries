@@ -238,6 +238,10 @@ double rating = api.getRating(player.getUniqueId());   // 0..100
 String tier = api.getRatingTier(player.getUniqueId()); // hostile .. revered
 String state = api.getRaidState(countryId);            // open / closed / grace / shield
 boolean away = api.isAfk(player);
+
+// Era gates keyed by stable era id (Fishing checks rods this way)
+boolean reached = api.getCountryOf(player).map(CountryView::eraIndex).orElse(0)
+        >= api.eraIndexOf("iron-age");                 // -1 when no era has that id
 ```
 
 `canBuild` answers for the land's owners only (wilderness or your own country): it does not
