@@ -198,7 +198,7 @@ public final class PluginConfig {
 
     /** How far the land map scrolls from the player, in chunks. */
     public int menuMapPanRange() {
-        return Math.max(0, Math.min(64, cfg().getInt("menu.map.pan-range", 12)));
+        return Math.max(0, Math.min(1024, cfg().getInt("menu.map.pan-range", 128)));
     }
 
     public boolean dynmapEnabled() {

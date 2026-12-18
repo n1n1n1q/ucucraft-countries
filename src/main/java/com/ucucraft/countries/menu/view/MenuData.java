@@ -59,14 +59,34 @@ public interface MenuData {
      * @param limit allowance; -1 when unlimited
      * @param reach how many chunks from the player claims may be made
      */
-    record Land(String world, int x, int z, float yaw, int used, int limit, int reach, boolean manager,
-                boolean closedWorld, boolean hasCountry) {
+    record Land(String world, int x, int z, double blockX, double blockZ, float yaw, int used, int limit, int reach,
+                boolean manager, boolean closedWorld, boolean hasCountry) {
+    }
+
+    /** A patch of the viewer's country's land in the viewer's world: its middle chunk and size. */
+    record LandCluster(int x, int z, int chunks) {
     }
 
     record Chunk(int x, int z, Tile tile, String owner, UUID ownerId) {
     }
 
     record EraStep(Component name, IconRef icon, boolean reached, boolean current) {
+    }
+
+    enum EraState { PAST, CURRENT, NEXT, FUTURE }
+
+    /** Something an era unlocks: an item that becomes craftable and usable, or a ship. */
+    record EraUnlock(IconRef icon, Component name) {
+    }
+
+    /**
+     * One era in full: what reaching it takes and what it brings.
+     *
+     * @param requirements met for past eras, live progress for the next one, the bare goals beyond
+     * @param perks        other things the era changes: land allowance, reserve caps, path tiers
+     */
+    record EraDetail(int index, int count, Component name, IconRef icon, EraState state, List<Requirement> requirements,
+                     List<EraUnlock> items, List<EraUnlock> ships, List<Component> perks) {
     }
 
     record Requirement(Component text, double fraction, boolean met) {
@@ -93,6 +113,48 @@ public interface MenuData {
     }
 
     record Ability(String id, Component name, long cooldownSeconds) {
+    }
+
+    /** A stack in the vault; slot is its index in the whole vault. */
+    record VaultStack(int slot, IconRef icon, Component name, int amount) {
+    }
+
+    /** A stack in the viewer's own inventory (0-35, hotbar first) that could be stored. */
+    record CarriedStack(int slot, IconRef icon, Component name, int amount) {
+    }
+
+    /**
+     * One page of the country's vault and the viewer's own inventory.
+     *
+     * @param caps reserve caps of the current era, as text
+     */
+    record Treasury(String country, int page, int pages, int perPage, List<VaultStack> stacks, int used, int size,
+                    List<Component> caps, boolean canWithdraw, boolean leader, List<CarriedStack> carried) {
+    }
+
+    /** A citizen and whether they may take from the vault (byRank: their rank allows it anyway). */
+    record Steward(UUID id, String name, IconRef head, String rank, boolean allowed, boolean byRank) {
+    }
+
+    /** A banner pattern layer: pattern and dye ids as the game names them (stripe_top, light_blue). */
+    record FlagLayer(String pattern, String color) {
+    }
+
+    /** A banner design: base dye and up to {@link #MAX_FLAG_LAYERS} layers, bottom first. */
+    record Flag(String base, List<FlagLayer> layers) {
+
+        public IconRef icon() {
+            StringBuilder key = new StringBuilder("banner:").append(base);
+            for (FlagLayer layer : layers) {
+                key.append(';').append(layer.pattern()).append('-').append(layer.color());
+            }
+            return IconRef.of(key.toString());
+        }
+    }
+
+    int MAX_FLAG_LAYERS = 6;
+
+    record Dye(String id, int argb) {
     }
 
     record Paths(PathCard own, Component nextTier, Component nextTierEra, List<PathCard> all, List<Ability> abilities) {
@@ -124,13 +186,40 @@ public interface MenuData {
 
     Chunk chunk(UUID viewer, Land land, int x, int z);
 
+    /**
+     * The ground of a chunk as four colours (north-west, north-east, south-west, south-east
+     * quarters), or null while it is not known yet.
+     */
+    int[] terrain(UUID viewer, String world, int x, int z);
+
+    /** The viewer's country's land in the viewer's world, largest patch first. */
+    List<LandCluster> ownLand(UUID viewer);
+
     /** Null when the viewer has no country or eras are off. */
     EraView era(UUID viewer);
+
+    /** One era of the viewer's country's ladder; null without a country, with eras off, or out of range. */
+    EraDetail eraDetail(UUID viewer, int index);
 
     /** Null when the viewer has no country or paths are off. */
     Paths paths(UUID viewer);
 
     PathDetail path(UUID viewer, String id);
+
+    /** A page (from 1) of the viewer's country's vault; null without a country. */
+    Treasury treasury(UUID viewer, int page);
+
+    /** Citizens other than the ruler, for granting vault access. */
+    List<Steward> stewards(UUID viewer);
+
+    /** A country's flag as a design, or null when it has none or it is not a banner. */
+    Flag flag(UUID country);
+
+    /** Banner pattern ids that can be used on a flag, in the order to show them. */
+    List<String> flagPatterns();
+
+    /** The sixteen dyes. */
+    List<Dye> dyes();
 
     int nameMaxLength();
 

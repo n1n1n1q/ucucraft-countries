@@ -1,6 +1,7 @@
 package com.ucucraft.ui.session;
 
 import com.ucucraft.ui.core.DrawOp.ItemOp;
+import com.ucucraft.ui.core.DrawOp.PixelsOp;
 import com.ucucraft.ui.core.DrawOp.RectOp;
 import com.ucucraft.ui.core.DrawOp.TextOp;
 import com.ucucraft.ui.core.FontMetrics;
@@ -52,6 +53,22 @@ public final class EntityGeometry {
         double f = op.scale() * u / cal.textPixel();
         double x = pose.localX(op.bounds().cx()) - cal.textShift() * op.scale() * u;
         double y = pose.localY(op.bounds().bottom());
+        return new Placement((float) x, (float) y, (float) depth(pose, op.layer(), cal), 0f, (float) f, (float) f, 1f);
+    }
+
+    /** Font pixels per side of the square glyph a {@link PixelsOp} is drawn with (see the overlay pack). */
+    public static final int PIXEL_GLYPH = 8;
+
+    /**
+     * A row of square glyphs placed like one line of text: the glyph's top is the line's top,
+     * so the line box starts at the row and is a text line tall at the glyph's scale.
+     */
+    public static Placement pixels(PanelPose pose, PixelsOp op, UiConfig.Calibration cal) {
+        double u = pose.unit();
+        double scale = op.cell() / PIXEL_GLYPH;
+        double f = scale * u / cal.textPixel();
+        double x = pose.localX(op.bounds().cx()) - cal.textShift() * scale * u;
+        double y = pose.localY(op.bounds().y() + FontMetrics.LINE_HEIGHT * scale);
         return new Placement((float) x, (float) y, (float) depth(pose, op.layer(), cal), 0f, (float) f, (float) f, 1f);
     }
 

@@ -3,14 +3,16 @@
 `/country` opens the Charter Hall, fixed on the player's screen over the world, with a cursor
 that follows the mouse. It is built from display entities that only that player can see and
 placed on the screen by a small resource pack the server offers when they join; no datapack or
-client mod is needed. The treasury is still an ordinary chest, because it holds real items.
+client mod is needed.
 
 ## Screen overlay
 
 The overlay pack replaces four of the 26.4 client's core vertex shaders and three fragment
 shaders. Nothing else in the game changes: other text, items and the HUD draw as before.
 
-- `text.vsh` and `item.vsh` recognise the menu's vertices by where they are. Every menu entity
+- `text.vsh`, `item.vsh` and `entity.vsh` recognise the menu's vertices by where they are
+  (`entity.vsh` because banners, heads and other items with a special model are drawn by the
+  entity pipeline even inside an item display). Every menu entity
   stands at the viewer's eye, and its transformation lifts it 100,000 blocks up (the cursor:
   200,000). Nothing real is ever drawn that high above a camera, so the shader cannot mistake
   world geometry for the menu. Those vertices are drawn in screen space instead: the panel is
@@ -55,9 +57,11 @@ player: menus are then invisible, so leave such packs below this one or disable
 | Input | Effect |
 | --- | --- |
 | Mouse | Moves the cursor (the diamond; the crosshair when menus are in the world). The thing under it lights up and the status bar shows what it does. |
-| Left or right click | Presses the highlighted button. |
+| Left or right click | Presses the highlighted button. In the treasury right-click moves half a stack. |
+| Hold right click | Drags the land map. The client repeats the click every 4 ticks while held; a drag lasts 7 ticks past the latest one. |
 | Scroll wheel | Scrolls the list under the cursor, or the screen itself. The hotbar does not change. |
-| W A S D | Moves the land map. Held keys repeat. |
+| W A S D | Moves the land map; A and D step through eras on an era page. Held keys repeat. |
+| Jump | On the land map, jumps between your country's patches of land. |
 | Sneak | Goes back: closes a confirmation, then the current screen, then the menu. |
 | F (swap hands) | Closes the menu. |
 
@@ -75,17 +79,32 @@ only. The setting is kept between sessions.
   sort, because a server has few countries. Scroll for more.
 - **Country**: the flag, name, era, path and figures, then the citizens list. Clicking a fellow
   citizen opens their card, where you can promote, demote, grant vault access or kick them.
-  Your own country also has invite, treasury, set flag, rename, and disband or leave. Another
+  Your own country also has invite, treasury, flag, rename, and disband or leave. Another
   country has join (when invited), alliance, peace and war buttons. Buttons the viewer may not
   use are greyed out, and their tooltip says why.
-- **Land**: a 17 × 11 chunk map, north up, centred on the player and coloured by owner. The
-  player's chunk has a white marker. WASD, the arrow buttons or the wheel move the map up to
-  `menu.map.pan-range` chunks away. Clicking wild land claims it. Clicking your own land asks
-  before releasing it. Clicking another country's land opens its record. Chunks beyond
+- **Land**: a terrain map, north up, centred on the player. Each chunk is 2 × 2 squares, each
+  the average map colour of the surface blocks in that quarter (shaded by slope, as on a
+  vanilla map). Claims are tinted in their relation colour over the ground; unknown ground is
+  a faint checker. Hold right click and move to drag, scroll to zoom (4 steps), WASD to pan.
+  **My land** (or jump) cycles through the country's patches of land, largest first; **Center**
+  returns to the player. The view stays within `menu.map.pan-range` chunks of the player or of
+  any of the country's land. Clicking wild land claims it, clicking your own land asks before
+  releasing it, clicking another country's land opens its record. Chunks beyond
   `claim.remote-radius` are dimmed.
 - **Diplomacy**: offers waiting for an answer, allies and wars, and a link to every country.
 - **Progress**: the era ladder, the current and next era, every requirement with its progress,
-  what the next era unlocks, and the advance button.
+  what the next era unlocks, and the advance button. Every ladder icon and both era cards open
+  that era's page.
+- **Era**: one era in full: requirements (ticked for passed eras, live progress for the next
+  one), the items and crafts it unlocks (from `eras.yml`), ships (from `blockships.eras`), land
+  allowance, vault reserve caps and the path tiers it brings. The arrows or A / D step through
+  the ladder.
+- **Treasury**: the vault page and the viewer's inventory side by side. Click moves a whole
+  stack, right-click half. The leader's Access button opens **Vault access**, a list of
+  citizens where clicking one grants or revokes withdrawals.
+- **Flag**: the banner preview, its layers, a dye palette and every banner pattern. The leader
+  picks a base colour, adds up to 6 layers and raises it (`/country flag design`); "From hand"
+  still takes the banner in the main hand. Other players see the flag read-only.
 - **Paths**: your path, the next tier, abilities with their cooldowns, and every path with its
   tiers and a choose button.
 
@@ -156,12 +175,17 @@ apart. Change the `calibration:` values in that case, then confirm the result wi
 
 ## Performance
 
-- Each element is one display entity. A screen uses 15–234 entities. The land map is the
-  largest, and the budget is 420. All entities are sent only to the viewer
+- Each element is one display entity. The budget is 420 per screen. The land map is a
+  `Pixels` grid drawn as one text entity per row: each square is a glyph from the pack's
+  `countries:map` font (an 8 × 8 white square, then a −1 back-step so squares touch), coloured
+  per run, so the whole map costs as many entities as it has rows. All entities are sent only to the viewer
   (`visibleByDefault = false`) and are never saved with the chunk.
 - Screens are retained. Each redraw is diffed against what the client already has, and only
-  changed entity fields are sent. Hovering a button changes one or two colours. Scrolling the
-  map recolours cells in place and spawns nothing.
+  changed entity fields are sent. Hovering a button changes one or two colours. Dragging or
+  panning the map rewrites the row texts in place and spawns nothing.
+- Map colours come from `MapColors`: for each chunk, the top blocks' `getMapColor()` averaged
+  per quarter. At most 10 chunks are sampled per tick; generated chunks that are not loaded are
+  loaded asynchronously, 4 at a time. Results are cached (60,000 chunks, fresh for 10 minutes).
 - Redraws happen only when something changed: input, a result arriving or expiring, or a
   screen's refresh interval (the land map refreshes every second, other screens every two).
   An idle open menu costs one ray–plane intersection per tick. On the overlay the cursor is
@@ -239,13 +263,13 @@ hidden, and icons and the land map draw at their layout sizes.
 
 | Package | Contents |
 | --- | --- |
-| `com.ucucraft.ui.core` | Node tree (`Box`, `Label`, `Paragraph`, `Icon`, `Shape`, `Spacer`), `Layout`, draw ops, `Patch` diff, `Theme`, `FontMetrics`. No Bukkit. |
+| `com.ucucraft.ui.core` | Node tree (`Box`, `Label`, `Paragraph`, `Icon`, `Shape`, `Pixels`, `Spacer`), `Layout`, draw ops, `Patch` diff, `Theme`, `FontMetrics`. No Bukkit. |
 | `com.ucucraft.ui.session` | `UiSession` (screen stack, modal, results, interruptions), `Screen`, `Kit` widgets, `UiConfig`, viewport and panel maths. No Bukkit. |
 | `com.ucucraft.ui.pack` | The overlay pack: its shaders (`OverlayShaders`), the zip (`OverlayPack`), the HTTP server (`PackServer`). No Bukkit. |
 | `com.ucucraft.ui.paper` | Paper host: entities, seat, click box, input and event listener, effect masking, prompts, `ui.yml` loader, icon resolver, overlay pack offers (`OverlayPacks`). |
 | `com.ucucraft.ui.lint`, `com.ucucraft.ui.preview` | `VisualLint`, `HudModel`, the PNG `Rasterizer`. |
 | `com.ucucraft.countries.menu.screen` | The country screens. They read only `MenuData`. |
-| `com.ucucraft.countries.menu` | `Menus` (entry points), `LiveMenuData`, the treasury chest, `MenuSelfTest`. |
+| `com.ucucraft.countries.menu` | `Menus` (entry points, treasury moves), `LiveMenuData`, `MapColors`, `MenuSelfTest`. |
 
 To add a screen, extend `Screen`, build a node tree in `render` from `MenuData`, use `Kit` for
 buttons, and push the screen from another screen with `ui.push(...)`. Give interactive nodes

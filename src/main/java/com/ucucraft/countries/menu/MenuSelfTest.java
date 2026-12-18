@@ -19,12 +19,16 @@ import org.bukkit.potion.PotionEffectType;
 import com.ucucraft.countries.menu.screen.CountriesScreen;
 import com.ucucraft.countries.menu.screen.CountryScreen;
 import com.ucucraft.countries.menu.screen.DiplomacyScreen;
+import com.ucucraft.countries.menu.screen.EraScreen;
+import com.ucucraft.countries.menu.screen.FlagScreen;
 import com.ucucraft.countries.menu.screen.HallScreen;
 import com.ucucraft.countries.menu.screen.InvitationsScreen;
 import com.ucucraft.countries.menu.screen.InviteScreen;
 import com.ucucraft.countries.menu.screen.LandScreen;
 import com.ucucraft.countries.menu.screen.PathsScreen;
 import com.ucucraft.countries.menu.screen.ProgressScreen;
+import com.ucucraft.countries.menu.screen.StewardsScreen;
+import com.ucucraft.countries.menu.screen.TreasuryScreen;
 import com.ucucraft.countries.menu.view.MenuContext;
 import com.ucucraft.countries.menu.view.MenuData;
 import com.ucucraft.ui.core.DrawOp;
@@ -137,8 +141,12 @@ final class MenuSelfTest {
             screens.put("country", c -> new CountryScreen(c, own));
             screens.put("invite", InviteScreen::new);
             screens.put("diplomacy", DiplomacyScreen::new);
+            screens.put("treasury", TreasuryScreen::new);
+            screens.put("stewards", StewardsScreen::new);
+            screens.put("flag", c -> new FlagScreen(c, own));
             if (me.erasEnabled()) {
                 screens.put("progress", ProgressScreen::new);
+                screens.put("era", c -> new EraScreen(c, 0));
             }
             if (me.pathsEnabled()) {
                 screens.put("paths", PathsScreen::new);

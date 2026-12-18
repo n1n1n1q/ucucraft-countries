@@ -148,7 +148,8 @@ final class Fixture implements MenuData {
 
     @Override
     public Land land(UUID viewer) {
-        return new Land("world", 3, -2, 45f, stress ? 9998 : 25, stress ? 9999 : 40, 7, leader(), false, member());
+        return new Land("world", 3, -2, 3 * 16 + 8, -2 * 16 + 8, 45f, stress ? 9998 : 25, stress ? 9999 : 40, 7,
+                leader(), false, member());
     }
 
     @Override
@@ -233,6 +234,161 @@ final class Fixture implements MenuData {
             tiers.add(new PathTier(Component.text("Tier " + (i + 1)), Component.text(i == 0 ? "Bronze" : "Medieval"), i == 0, lines));
         }
         return new PathDetail(card, tiers, leader() ? null : "ui-leader-only", true);
+    }
+
+    /** Grass with a river along z = 1 and a sand bank; chunks far east were never generated. */
+    @Override
+    public int[] terrain(UUID viewer, String world, int x, int z) {
+        if (x > 40) {
+            return null;
+        }
+        int[] out = new int[4];
+        for (int q = 0; q < 4; q++) {
+            int bz = z * 2 + q / 2;
+            int bx = x * 2 + q % 2;
+            boolean water = bz == 2 || bz == 3;
+            boolean sand = bz == 1 || bz == 4;
+            int base = water ? 0xFF3F76E4 : sand ? 0xFFDBD3A0 : 0xFF7FB238;
+            int shade = ((bx * 31 + bz * 17) & 3) * 6 - 9;
+            out[q] = 0xFF000000 | channel(base >> 16, shade) << 16 | channel(base >> 8, shade) << 8 | channel(base, shade);
+        }
+        return out;
+    }
+
+    private static int channel(int value, int shade) {
+        return Math.max(0, Math.min(255, (value & 0xFF) + shade));
+    }
+
+    /** The home patch around the player and, for the leader, an outpost far away. */
+    @Override
+    public List<LandCluster> ownLand(UUID viewer) {
+        if (!member()) {
+            return List.of();
+        }
+        return leader() ? List.of(new LandCluster(3, -2, 25), new LandCluster(200, 150, 4))
+                : List.of(new LandCluster(3, -2, 25));
+    }
+
+    @Override
+    public EraDetail eraDetail(UUID viewer, int index) {
+        EraView view = era(viewer);
+        if (view == null || index < 0 || index >= view.ladder().size()) {
+            return null;
+        }
+        EraStep step = view.ladder().get(index);
+        EraState state = index < 2 ? EraState.PAST : index == 2 ? EraState.CURRENT : index == 3 ? EraState.NEXT : EraState.FUTURE;
+        List<Requirement> requirements = index == 0 ? List.of()
+                : state == EraState.NEXT ? view.requirements()
+                : view.requirements().stream().map(r -> new Requirement(r.text(), state == EraState.FUTURE ? 0 : 1,
+                state != EraState.FUTURE)).toList();
+        String[] items = {"crossbow", "shield", "iron_door", "anvil", "blast_furnace", "chain", "lantern", "bell",
+                "netherite_upgrade_smithing_template", "spyglass", "compass", "clock", "minecart", "rail", "piston",
+                "observer", "hopper", "dropper", "dispenser", "comparator", "repeater", "target", "lectern", "loom",
+                "smithing_table", "grindstone", "stonecutter", "cartography_table"};
+        List<EraUnlock> unlocks = new ArrayList<>();
+        int count = stress ? items.length : index == 7 ? 0 : 3 + index * 2;
+        for (int i = 0; i < Math.min(count, items.length); i++) {
+            String id = items[i];
+            unlocks.add(new EraUnlock(IconRef.of("minecraft:" + id), Component.text(stress
+                    ? "A very long item name for " + id : id.replace('_', ' '))));
+        }
+        List<EraUnlock> ships = index == 3 || stress
+                ? List.of(new EraUnlock(IconRef.of("minecraft:oak_boat"), Component.text(stress ? "Ship of the Line of Battle" : "Smallship")))
+                : List.of();
+        List<Component> perks = new ArrayList<>();
+        perks.add(Component.text(stress ? "Land: 99999 chunks, +9999 per citizen" : "Land: " + (10 + index * 5) + " chunks, +2 per citizen"));
+        perks.add(Component.text("Vault reserve caps: iron " + (index + 1) * 64 + " · gold " + index * 32));
+        if (stress) {
+            perks.add(Component.text("Path of the Endless Horizon: Tier of the Hundred Banners and Many Words"));
+        }
+        return new EraDetail(index, view.ladder().size(), step.name(), step.icon(), state, requirements, unlocks, ships, perks);
+    }
+
+    @Override
+    public Treasury treasury(UUID viewer, int page) {
+        if (!member()) {
+            return null;
+        }
+        int pages = stress ? 9 : 3;
+        int current = Math.max(1, Math.min(pages, page));
+        int perPage = 45;
+        String[] kinds = {"iron_ingot", "gold_ingot", "diamond", "oak_log", "cobblestone", "bread", "copper_ingot", "emerald"};
+        List<VaultStack> stacks = new ArrayList<>();
+        int filled = stress ? perPage : 13;
+        for (int i = 0; i < filled; i++) {
+            int slot = (current - 1) * perPage + i;
+            String kind = kinds[(slot * 5) % kinds.length];
+            int amount = stress ? 64 : 1 + (slot * 7) % 64;
+            stacks.add(new VaultStack(slot, IconRef.of("minecraft:" + kind), Component.text(stress
+                    ? "Extremely Long Custom Item Name " + slot : kind.replace('_', ' ')), amount));
+        }
+        List<CarriedStack> carried = new ArrayList<>();
+        for (int slot = 0; slot < 36; slot++) {
+            if (stress || slot % 3 == 0) {
+                String kind = kinds[slot % kinds.length];
+                carried.add(new CarriedStack(slot, IconRef.of("minecraft:" + kind), Component.text(kind.replace('_', ' ')),
+                        stress ? 64 : 1 + slot));
+            }
+        }
+        List<Component> caps = List.of(Component.text(stress ? "Reserve caps this era: copper 99999 · iron 99999 · gold 99999 · diamond 99999"
+                : "Reserve caps this era: iron 256 · gold 64"));
+        return new Treasury(cards.getFirst().name(), current, pages, perPage, stacks, stress ? 405 : 13,
+                pages * perPage, caps, leader(), leader(), carried);
+    }
+
+    @Override
+    public List<Steward> stewards(UUID viewer) {
+        if (!member()) {
+            return List.of();
+        }
+        List<Steward> out = new ArrayList<>();
+        for (Member m : members(cards.getFirst().id())) {
+            if (m.leader()) {
+                continue;
+            }
+            out.add(new Steward(m.id(), m.name(), m.head(), m.rank(), m.trusted() || m.withdraw(), m.withdraw()));
+        }
+        return out;
+    }
+
+    @Override
+    public Flag flag(UUID country) {
+        if (country(VIEWER, country) == null) {
+            return null;
+        }
+        if (stress) {
+            List<FlagLayer> layers = new ArrayList<>();
+            String[] patterns = {"stripe_top", "border", "creeper", "gradient_up", "flower", "globe"};
+            for (int i = 0; i < MAX_FLAG_LAYERS; i++) {
+                layers.add(new FlagLayer(patterns[i], i % 2 == 0 ? "light_blue" : "magenta"));
+            }
+            return new Flag("light_gray", layers);
+        }
+        return new Flag("white", List.of(new FlagLayer("stripe_top", "red"), new FlagLayer("border", "black")));
+    }
+
+    @Override
+    public List<String> flagPatterns() {
+        return List.of("border", "bricks", "circle", "creeper", "cross", "curly_border", "diagonal_left", "diagonal_right",
+                "diagonal_up_left", "diagonal_up_right", "flow", "flower", "globe", "gradient", "gradient_up", "guster",
+                "half_horizontal", "half_horizontal_bottom", "half_vertical", "half_vertical_right", "mojang", "piglin",
+                "rhombus", "skull", "small_stripes", "square_bottom_left", "square_bottom_right", "square_top_left",
+                "square_top_right", "straight_cross", "stripe_bottom", "stripe_center", "stripe_downleft",
+                "stripe_downright", "stripe_left", "stripe_middle", "stripe_right", "stripe_top", "triangle_bottom",
+                "triangle_top", "triangles_bottom", "triangles_top");
+    }
+
+    @Override
+    public List<Dye> dyes() {
+        String[] ids = {"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan",
+                "purple", "blue", "brown", "green", "red", "black"};
+        int[] rgb = {0xF9FFFE, 0xF9801D, 0xC74EBD, 0x3AB3DA, 0xFED83D, 0x80C71F, 0xF38BAA, 0x474F52, 0x9D9D97, 0x169C9C,
+                0x8932B8, 0x3C44AA, 0x835432, 0x5E7C16, 0xB02E26, 0x1D1D21};
+        List<Dye> out = new ArrayList<>();
+        for (int i = 0; i < ids.length; i++) {
+            out.add(new Dye(ids[i], rgb[i]));
+        }
+        return out;
     }
 
     @Override

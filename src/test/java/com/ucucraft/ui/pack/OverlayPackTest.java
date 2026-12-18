@@ -40,10 +40,20 @@ class OverlayPackTest {
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(pack.zip()))) {
             ZipEntry entry;
             while ((entry = in.getNextEntry()) != null) {
-                unzipped.put(entry.getName(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                byte[] bytes = in.readAllBytes();
+                if (entry.getName().endsWith(".png")) {
+                    assertTrue(java.util.Arrays.equals(pack.binaries().get(entry.getName()), bytes), entry.getName());
+                    java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new ByteArrayInputStream(bytes));
+                    assertEquals(8, image.getWidth(), "square glyph is readable and 8 pixels wide");
+                    assertEquals(0xFFFFFFFF, image.getRGB(3, 5), "square glyph is opaque white");
+                    continue;
+                }
+                unzipped.put(entry.getName(), new String(bytes, StandardCharsets.UTF_8));
             }
         }
         assertEquals(pack.files(), unzipped);
+        assertTrue(unzipped.get("assets/countries/font/map.json").contains("\"file\": \"countries:font/square.png\""));
+        assertTrue(unzipped.get("assets/countries/font/map.json").contains("\"\\ue101\": -1"));
         assertTrue(unzipped.get("pack.mcmeta").contains("\"min_format\": " + OverlayPack.PACK_FORMAT));
         assertEquals(pack.sha1(), OverlayPack.build(OVERLAY).sha1(), "same settings, same bytes");
         Overlay other = new Overlay(new Viewport.Ndc(-0.7, 0.7, -0.5, 0.6), OVERLAY.panelAspect(), 14);
@@ -231,7 +241,7 @@ class OverlayPackTest {
         compile(dir, "item", "frag", itemFsh, List.of("GLINT"));
         compile(dir, "item", "frag", itemFsh, List.of("ALPHA_CUTOUT 0.1"));
         compile(dir, "item", "frag", itemFsh, List.of("OIT_ALPHA_ONLY"));
-        String entity = OverlayShaders.entityVsh();
+        String entity = OverlayShaders.entityVsh(OVERLAY);
         String entityFsh = OverlayShaders.entityFsh();
         for (List<String> defines : List.of(List.<String>of(), List.of("PER_FACE_LIGHTING"), List.of("NO_CARDINAL_LIGHTING"),
                 List.of("EMISSIVE"), List.of("NO_OVERLAY"), List.of("GLINT"), List.of("APPLY_TEXTURE_MATRIX"),
@@ -246,7 +256,7 @@ class OverlayPackTest {
 
     @Test
     void hiddenPixelsAreDroppedByEveryHalfThatMarksThem() {
-        assertTrue(OverlayShaders.entityVsh().contains("layout(location = 8) out float cuHide;"));
+        assertTrue(OverlayShaders.entityVsh(OVERLAY).contains("layout(location = 8) out float cuHide;"));
         assertTrue(OverlayShaders.entityFsh().contains("layout(location = 8) in float cuHide;"));
         assertTrue(OverlayShaders.itemVsh(OVERLAY).contains("layout(location = 7) out float cuHide;"));
         assertTrue(OverlayShaders.itemFsh().contains("layout(location = 7) in float cuHide;"));
@@ -255,7 +265,25 @@ class OverlayPackTest {
         }
         // The menu's own icons are never hidden, however close: they are placed on the screen.
         assertTrue(OverlayShaders.itemVsh(OVERLAY).contains("cuHide = !cu && cu_near(Position)"));
-        assertTrue(OverlayShaders.entityVsh().contains("const float CU_HIDE_NEAR = 2.200000;"));
+        assertTrue(OverlayShaders.entityVsh(OVERLAY).contains("cuHide = !cu && cu_near(Position)"));
+        assertTrue(OverlayShaders.entityVsh(OVERLAY).contains("const float CU_HIDE_NEAR = 2.200000;"));
+    }
+
+    /**
+     * Banners, heads and other items with a special model are drawn by the entity pipeline even
+     * inside an item display, so entity.vsh must put the menu's vertices on the screen the same
+     * way item.vsh does, or flags and faces stay out in the world.
+     */
+    @Test
+    void specialModelItemsAreDrawnOnTheOverlayToo() {
+        String entity = OverlayShaders.entityVsh(OVERLAY);
+        String item = OverlayShaders.itemVsh(OVERLAY);
+        String overlay = item.substring(item.indexOf("// ---- UCUCraft Countries menu overlay"),
+                item.indexOf("// ---- end of overlay ----"));
+        assertTrue(entity.contains(overlay), "entity.vsh carries the same overlay function as item.vsh");
+        assertTrue(entity.contains("gl_Position = cu ? cuClip : ProjMat * ModelViewMat * vec4(Position, 1.0);"));
+        assertTrue(entity.contains("sphericalVertexDistance = cu ? -1.0e6"), "the overlay is never fogged");
+        assertTrue(entity.contains("lightMapColor = cu ? vec4(1.0)"), "nor darkened at night");
     }
 
     @Test

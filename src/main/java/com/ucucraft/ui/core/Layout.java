@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.ucucraft.ui.core.DrawOp.ItemOp;
+import com.ucucraft.ui.core.DrawOp.PixelsOp;
 import com.ucucraft.ui.core.DrawOp.RectOp;
 import com.ucucraft.ui.core.DrawOp.TextOp;
 
@@ -59,6 +60,7 @@ public final class Layout {
             case Paragraph ignored -> "p";
             case Icon ignored -> "i";
             case Shape ignored -> "s";
+            case Pixels ignored -> "x";
             default -> "n";
         };
     }
@@ -313,12 +315,25 @@ public final class Layout {
             case Shape shape -> emitShape(shape.key + "#s", b, shape.kind,
                     hover && shape.hoverColor != 0 ? shape.hoverColor : shape.color,
                     shape.thickness, shape.rising, shape.radius, layer + 1, ops);
+            case Pixels pixels -> {
+                for (int row = 0; row < pixels.rows; row++) {
+                    int[] colors = pixels.row(row);
+                    boolean any = false;
+                    for (int color : colors) {
+                        any |= Argb.alpha(color) > 0;
+                    }
+                    if (any) {
+                        ops.add(new PixelsOp(pixels.key + "#r" + row, new Rect(b.x(), b.y() + row * pixels.cell,
+                                pixels.columns * pixels.cell, pixels.cell), colors, pixels.cell, layer + 1));
+                    }
+                }
+            }
             default -> {
             }
         }
         if (node.hasHit()) {
             hits.add(new Hit(node.key, b, layer, node.disabled ? null : node.onClick, node.tooltip, node.disabled,
-                    node.onScroll, node.sound));
+                    node.onScroll, node.sound, node.onDrag, node.tracksPointer));
         }
     }
 

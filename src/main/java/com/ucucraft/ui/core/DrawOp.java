@@ -7,7 +7,7 @@ import net.kyori.adventure.text.Component;
  * so an op whose fields did not change costs nothing, and one that did is updated in place.
  * Layers stack toward the viewer: higher layers are drawn in front.
  */
-public sealed interface DrawOp permits DrawOp.RectOp, DrawOp.TextOp, DrawOp.ItemOp {
+public sealed interface DrawOp permits DrawOp.RectOp, DrawOp.TextOp, DrawOp.ItemOp, DrawOp.PixelsOp {
 
     String key();
 
@@ -36,5 +36,31 @@ public sealed interface DrawOp permits DrawOp.RectOp, DrawOp.TextOp, DrawOp.Item
 
     /** An item drawn flat, filling bounds. */
     record ItemOp(String key, Rect bounds, IconRef icon, int layer) implements DrawOp {
+    }
+
+    /**
+     * One row of square cells, each filled with its own colour, drawn as a single entity (a line
+     * of square glyphs from the overlay pack's font). Transparent cells are left empty.
+     *
+     * @param bounds the row: one cell high, one cell per colour wide
+     * @param cell   side of a cell in panel pixels
+     */
+    record PixelsOp(String key, Rect bounds, int[] colors, float cell, int layer) implements DrawOp {
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof PixelsOp other && other.key.equals(key) && other.bounds.equals(bounds)
+                    && other.cell == cell && other.layer == layer && java.util.Arrays.equals(other.colors, colors);
+        }
+
+        @Override
+        public int hashCode() {
+            return key.hashCode() * 31 + java.util.Arrays.hashCode(colors);
+        }
+
+        @Override
+        public String toString() {
+            return "PixelsOp[" + key + ", " + bounds + ", " + colors.length + " cells]";
+        }
     }
 }

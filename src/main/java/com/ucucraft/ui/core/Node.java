@@ -25,6 +25,8 @@ public abstract class Node<T extends Node<T>> {
     boolean disabled;
     IntConsumer onScroll;
     String sound;
+    Drag onDrag;
+    boolean tracksPointer;
 
     // Layout results, filled in by Layout.
     float measuredW;
@@ -96,6 +98,21 @@ public abstract class Node<T extends Node<T>> {
         return self();
     }
 
+    /**
+     * Receives pointer movement, in panel pixels, while the secondary button is held over this
+     * node (and after the pointer leaves it, until the button is let go).
+     */
+    public T onDrag(Drag handler) {
+        this.onDrag = handler;
+        return self();
+    }
+
+    /** Redraw whenever the pointer moves over this node, not only when it enters or leaves. */
+    public T trackPointer(boolean track) {
+        this.tracksPointer = track;
+        return self();
+    }
+
     /** Sound key played on click instead of the default. */
     public T sound(String sound) {
         this.sound = sound;
@@ -115,7 +132,7 @@ public abstract class Node<T extends Node<T>> {
     }
 
     boolean hasHit() {
-        return onClick != null || tooltip != null || onScroll != null || disabled;
+        return onClick != null || tooltip != null || onScroll != null || disabled || onDrag != null || tracksPointer;
     }
 
     boolean clickable() {
@@ -126,6 +143,12 @@ public abstract class Node<T extends Node<T>> {
     @FunctionalInterface
     public interface Action {
         void run(Click click);
+    }
+
+    /** Pointer movement during a drag, in panel pixels: right and down are positive. */
+    @FunctionalInterface
+    public interface Drag {
+        void by(float dx, float dy);
     }
 
     public enum Click {

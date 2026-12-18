@@ -15,6 +15,7 @@ import java.util.List;
 
 import com.ucucraft.ui.core.DrawOp;
 import com.ucucraft.ui.core.DrawOp.ItemOp;
+import com.ucucraft.ui.core.DrawOp.PixelsOp;
 import com.ucucraft.ui.core.DrawOp.RectOp;
 import com.ucucraft.ui.core.DrawOp.TextOp;
 import com.ucucraft.ui.core.FontMetrics;
@@ -76,6 +77,17 @@ public final class Rasterizer {
                     g.setTransform(before);
                 }
                 case TextOp text -> text(g, text, mode);
+                case PixelsOp pixels -> {
+                    for (int i = 0; i < pixels.colors().length; i++) {
+                        int color = pixels.colors()[i];
+                        if ((color >>> 24) == 0) {
+                            continue;
+                        }
+                        g.setColor(new Color(0xFF000000 | color, true));
+                        g.fill(new Rectangle2D.Float(pixels.bounds().x() + i * pixels.cell(), pixels.bounds().y(),
+                                pixels.cell(), pixels.cell()));
+                    }
+                }
                 case ItemOp item -> {
                     int hash = item.icon().key().hashCode();
                     g.setColor(new Color(0xFF000000 | (hash & 0x7F7F7F) | 0x404040, true));

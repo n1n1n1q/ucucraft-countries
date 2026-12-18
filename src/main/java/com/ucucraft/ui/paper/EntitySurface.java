@@ -20,10 +20,12 @@ import org.joml.Vector3f;
 
 import com.ucucraft.ui.core.DrawOp;
 import com.ucucraft.ui.core.DrawOp.ItemOp;
+import com.ucucraft.ui.core.DrawOp.PixelsOp;
 import com.ucucraft.ui.core.DrawOp.RectOp;
 import com.ucucraft.ui.core.DrawOp.TextOp;
 import com.ucucraft.ui.core.Label;
 import com.ucucraft.ui.core.Patch;
+import com.ucucraft.ui.pack.OverlayPack;
 import com.ucucraft.ui.core.Rect;
 import com.ucucraft.ui.session.EntityGeometry;
 import com.ucucraft.ui.session.EntityGeometry.Placement;
@@ -228,6 +230,14 @@ final class EntitySurface {
                 });
                 place(entity, EntityGeometry.text(pose, textOp, config.calibration()), false);
             }
+            case PixelsOp pixels -> {
+                TextDisplay text = (TextDisplay) entity;
+                text.text(pixelRow(pixels.colors()));
+                text.setBackgroundColor(Color.fromARGB(0));
+                text.setShadowed(false);
+                text.setAlignment(TextDisplay.TextAlignment.LEFT);
+                place(entity, EntityGeometry.pixels(pose, pixels, config.calibration()), false);
+            }
             case ItemOp itemOp -> {
                 ItemDisplay item = (ItemDisplay) entity;
                 ItemStack stack = ui.icons().resolve(itemOp.icon());
@@ -242,6 +252,36 @@ final class EntitySurface {
         if (animate && config.animationTicks() > 0) {
             entity.setInterpolationDelay(0);
         }
+    }
+
+    /**
+     * A row of cells as text in the overlay pack's map font: each cell is the square glyph and
+     * a one-pixel back step (glyphs advance one pixel past their width), runs of one colour
+     * share a component, and transparent cells are a blank of the same width.
+     */
+    static Component pixelRow(int[] colors) {
+        net.kyori.adventure.text.TextComponent.Builder row = Component.text().font(OverlayPack.MAP_FONT);
+        StringBuilder run = new StringBuilder();
+        int runColor = 0;
+        for (int i = 0; i <= colors.length; i++) {
+            int color = i < colors.length ? colors[i] : 0;
+            boolean blank = i < colors.length && (color >>> 24) == 0;
+            boolean flush = i == colors.length || blank || (run.length() > 0 && color != runColor);
+            if (flush && run.length() > 0) {
+                row.append(Component.text(run.toString(), net.kyori.adventure.text.format.TextColor.color(runColor & 0xFFFFFF)));
+                run.setLength(0);
+            }
+            if (i == colors.length) {
+                break;
+            }
+            if (blank) {
+                row.append(Component.text(OverlayPack.MAP_BLANK));
+            } else {
+                runColor = color;
+                run.append(OverlayPack.MAP_SQUARE).append(OverlayPack.MAP_BACK);
+            }
+        }
+        return row.build();
     }
 
     private void place(Display entity, Placement p, boolean flipY) {

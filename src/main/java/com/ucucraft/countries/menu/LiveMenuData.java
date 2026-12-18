@@ -33,9 +33,11 @@ final class LiveMenuData implements MenuData {
     private static final int UNLOCKS_SHOWN = 12;
 
     private final Services services;
+    private final MapColors colors;
 
-    LiveMenuData(Services services) {
+    LiveMenuData(Services services, MapColors colors) {
         this.services = services;
+        this.colors = colors;
     }
 
     // ---- countries ----
@@ -234,12 +236,13 @@ final class LiveMenuData implements MenuData {
     public Land land(UUID viewer) {
         Player player = Bukkit.getPlayer(viewer);
         if (player == null) {
-            return new Land("world", 0, 0, 0, 0, 0, 0, false, true, false);
+            return new Land("world", 0, 0, 0, 0, 0, 0, 0, 0, false, true, false);
         }
         ChunkPos here = ChunkPos.of(player.getLocation());
         Country own = services.countries.getByPlayer(viewer);
         int limit = own == null ? 0 : services.claims.limit(own);
-        return new Land(here.world(), here.x(), here.z(), player.getLocation().getYaw(),
+        return new Land(here.world(), here.x(), here.z(), player.getLocation().getX(), player.getLocation().getZ(),
+                player.getLocation().getYaw(),
                 own == null ? 0 : services.claims.count(own.getId()),
                 limit == Integer.MAX_VALUE ? -1 : limit,
                 services.config.claimRemoteRadius(),
@@ -269,6 +272,57 @@ final class LiveMenuData implements MenuData {
         boolean claimable = own != null && land.manager() && inReach && room
                 && (!services.config.claimRequireAdjacent() || land.used() == 0 || touches(pos, own.getId()));
         return new Chunk(x, z, claimable ? Tile.CLAIMABLE : Tile.WILD, null, null);
+    }
+
+    @Override
+    public int[] terrain(UUID viewer, String world, int x, int z) {
+        return colors.get(world, x, z);
+    }
+
+    @Override
+    public List<LandCluster> ownLand(UUID viewer) {
+        Country own = services.countries.getByPlayer(viewer);
+        Player player = Bukkit.getPlayer(viewer);
+        if (own == null || player == null) {
+            return List.of();
+        }
+        String world = player.getWorld().getName();
+        java.util.Set<Long> left = new java.util.HashSet<>();
+        for (ChunkPos pos : services.claims.claimsOf(own.getId())) {
+            if (pos.world().equals(world)) {
+                left.add(pack(pos.x(), pos.z()));
+            }
+        }
+        List<LandCluster> clusters = new ArrayList<>();
+        while (!left.isEmpty()) {
+            long start = left.iterator().next();
+            left.remove(start);
+            java.util.ArrayDeque<Long> open = new java.util.ArrayDeque<>(List.of(start));
+            List<long[]> members = new ArrayList<>();
+            while (!open.isEmpty()) {
+                long at = open.poll();
+                int x = (int) (at >> 32);
+                int z = (int) at;
+                members.add(new long[]{x, z});
+                for (long next : new long[]{pack(x + 1, z), pack(x - 1, z), pack(x, z + 1), pack(x, z - 1)}) {
+                    if (left.remove(next)) {
+                        open.add(next);
+                    }
+                }
+            }
+            double mx = members.stream().mapToLong(m -> m[0]).average().orElse(0);
+            double mz = members.stream().mapToLong(m -> m[1]).average().orElse(0);
+            long[] middle = members.stream().min(Comparator.comparingDouble(
+                    (long[] m) -> (m[0] - mx) * (m[0] - mx) + (m[1] - mz) * (m[1] - mz))).orElseThrow();
+            clusters.add(new LandCluster((int) middle[0], (int) middle[1], members.size()));
+        }
+        clusters.sort(Comparator.comparingInt(LandCluster::chunks).reversed()
+                .thenComparingInt(LandCluster::x).thenComparingInt(LandCluster::z));
+        return clusters;
+    }
+
+    private static long pack(int x, int z) {
+        return ((long) x << 32) | (z & 0xFFFFFFFFL);
     }
 
     private boolean touches(ChunkPos pos, UUID country) {
@@ -323,6 +377,217 @@ final class LiveMenuData implements MenuData {
                 next == null ? null : services.messages.parse(next.getDisplay()),
                 next == null ? null : material(next.getIcon()),
                 readiness, requirements, unlocks, country.isLeader(viewer), services.eras.isReady(country));
+    }
+
+    @Override
+    public EraDetail eraDetail(UUID viewer, int index) {
+        Country country = services.countries.getByPlayer(viewer);
+        if (country == null || !erasEnabled()) {
+            return null;
+        }
+        Era era = services.eras.registry().byIndex(index);
+        if (era == null) {
+            return null;
+        }
+        int at = country.getEraIndex();
+        EraState state = index < at ? EraState.PAST : index == at ? EraState.CURRENT
+                : index == at + 1 ? EraState.NEXT : EraState.FUTURE;
+        List<Requirement> requirements = new ArrayList<>();
+        for (com.ucucraft.countries.era.requirement.Requirement requirement : era.getRequirements()) {
+            boolean done = state == EraState.PAST || state == EraState.CURRENT;
+            requirements.add(new Requirement(
+                    services.messages.parse(requirement.describe(services.eraMessages, country)),
+                    done ? 1 : requirement.fraction(country), done || requirement.isMet(country)));
+        }
+        List<EraUnlock> items = new ArrayList<>();
+        for (Material material : services.eras.registry().unlocks(index)) {
+            items.add(new EraUnlock(material(material), itemName(material)));
+        }
+        List<EraUnlock> ships = new ArrayList<>();
+        var shipEras = services.plugin.getConfig().getConfigurationSection("blockships.eras");
+        if (shipEras != null) {
+            for (String ship : shipEras.getKeys(false)) {
+                if (era.getId().equalsIgnoreCase(shipEras.getString(ship))) {
+                    ships.add(new EraUnlock(IconRef.of("minecraft:oak_boat"), Component.text(pretty(ship))));
+                }
+            }
+        }
+        List<Component> perks = new ArrayList<>();
+        if (era.getBaseChunkLimit() >= 0) {
+            perks.add(era.getAdditionalChunksPerPlayer() > 0
+                    ? services.messages.component("ui-era-perk-land-per", "chunks", String.valueOf(era.getBaseChunkLimit()),
+                    "per", String.valueOf(era.getAdditionalChunksPerPlayer()))
+                    : services.messages.component("ui-era-perk-land", "chunks", String.valueOf(era.getBaseChunkLimit())));
+        }
+        List<String> caps = new ArrayList<>();
+        for (String family : List.of("copper", "iron", "gold", "diamond")) {
+            int cap = era.vaultCap(family);
+            if (cap >= 0) {
+                caps.add(family + " " + cap);
+            }
+        }
+        if (!caps.isEmpty()) {
+            perks.add(services.messages.component("ui-era-perk-caps", "caps", String.join(" · ", caps)));
+        }
+        if (services.paths.enabled()) {
+            Path path = services.paths.pathOf(country);
+            if (path != null) {
+                for (var tier : path.getTiers()) {
+                    if (tier.getEraIndex() == index) {
+                        perks.add(services.messages.component("ui-era-perk-path", "tier",
+                                plain(services.messages.parse(tier.getDisplay())),
+                                "path", plain(services.messages.parse(path.getDisplay()))));
+                    }
+                }
+            }
+        }
+        return new EraDetail(index, services.eras.registry().size(), services.messages.parse(era.getDisplay()),
+                material(era.getIcon()), state, requirements, items, ships, perks);
+    }
+
+    private static String plain(Component component) {
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(component);
+    }
+
+    /** "small_ship" or "IRON_INGOT" as "Small ship", "Iron ingot". */
+    static String pretty(String id) {
+        String spaced = id.toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        return spaced.isEmpty() ? spaced : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+    }
+
+    /** The client shows the item's name in its own language; the fallback is what layout measures. */
+    private static Component itemName(Material material) {
+        return Component.translatable(material.translationKey(), pretty(material.name()));
+    }
+
+    // ---- treasury ----
+
+    @Override
+    public Treasury treasury(UUID viewer, int page) {
+        Country country = services.countries.getByPlayer(viewer);
+        if (country == null) {
+            return null;
+        }
+        int pages = services.vaults.pages();
+        int current = Math.max(1, Math.min(pages, page));
+        int perPage = services.vaults.slotsPerPage();
+        var vault = services.vaults.get(country);
+        List<VaultStack> stacks = new ArrayList<>();
+        int used = 0;
+        for (int i = 0; i < vault.size(); i++) {
+            ItemStack stack = vault.get(i);
+            if (stack == null) {
+                continue;
+            }
+            used++;
+            if (i >= (current - 1) * perPage && i < current * perPage) {
+                stacks.add(new VaultStack(i, stackIcon(stack), Component.text(stackName(stack)), stack.getAmount()));
+            }
+        }
+        List<Component> caps = new ArrayList<>();
+        Era era = erasEnabled() ? services.eras.eraOf(country) : null;
+        if (era != null) {
+            List<String> parts = new ArrayList<>();
+            for (String family : List.of("copper", "iron", "gold", "diamond")) {
+                int cap = era.vaultCap(family);
+                if (cap >= 0) {
+                    parts.add(family + " " + cap);
+                }
+            }
+            if (!parts.isEmpty()) {
+                caps.add(services.messages.component("ui-treasury-caps", "caps", String.join(" · ", parts)));
+            }
+        }
+        List<CarriedStack> carried = new ArrayList<>();
+        Player player = Bukkit.getPlayer(viewer);
+        if (player != null) {
+            for (int slot = 0; slot < 36; slot++) {
+                ItemStack stack = player.getInventory().getItem(slot);
+                if (stack != null && !stack.getType().isAir()) {
+                    carried.add(new CarriedStack(slot, stackIcon(stack), Component.text(stackName(stack)), stack.getAmount()));
+                }
+            }
+        }
+        return new Treasury(country.getName(), current, pages, perPage, stacks, used, vault.size(), caps,
+                services.ranks.can(country, viewer, RankPermission.WITHDRAW), country.isLeader(viewer), carried);
+    }
+
+    /** An icon for a real stack; the key follows everything about it, amount included, so a change re-sends it. */
+    static IconRef stackIcon(ItemStack stack) {
+        return new IconRef("stack:" + stack.getType().name().toLowerCase(java.util.Locale.ROOT) + ":"
+                + Integer.toHexString(stack.hashCode()), stack.clone());
+    }
+
+    static String stackName(ItemStack stack) {
+        if (stack.hasItemMeta() && stack.getItemMeta().hasDisplayName()) {
+            return plain(stack.getItemMeta().displayName());
+        }
+        return pretty(stack.getType().name());
+    }
+
+    @Override
+    public List<Steward> stewards(UUID viewer) {
+        Country country = services.countries.getByPlayer(viewer);
+        if (country == null) {
+            return List.of();
+        }
+        List<Steward> out = new ArrayList<>();
+        for (UUID member : country.getMembers()) {
+            if (country.isLeader(member)) {
+                continue;
+            }
+            Rank rank = services.ranks.of(country, member);
+            out.add(new Steward(member, name(member), head(member), rank.display(),
+                    country.getTrusted().contains(member), rank.has(RankPermission.WITHDRAW)));
+        }
+        out.sort(Comparator.comparing((Steward st) -> st.name().toLowerCase(java.util.Locale.ROOT)));
+        return out;
+    }
+
+    // ---- flags ----
+
+    @Override
+    public Flag flag(UUID countryId) {
+        Country country = services.countries.getById(countryId);
+        ItemStack banner = country == null ? null : country.getFlag();
+        if (banner == null || !Tag.ITEMS_BANNERS.isTagged(banner.getType())
+                || !(banner.getItemMeta() instanceof org.bukkit.inventory.meta.BannerMeta meta)) {
+            return null;
+        }
+        String base = banner.getType().name().toLowerCase(java.util.Locale.ROOT).replace("_banner", "");
+        var registry = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                .getRegistry(io.papermc.paper.registry.RegistryKey.BANNER_PATTERN);
+        List<FlagLayer> layers = new ArrayList<>();
+        for (org.bukkit.block.banner.Pattern pattern : meta.getPatterns()) {
+            org.bukkit.NamespacedKey key = registry.getKey(pattern.getPattern());
+            if (key != null) {
+                layers.add(new FlagLayer(key.getKey(), pattern.getColor().name().toLowerCase(java.util.Locale.ROOT)));
+            }
+        }
+        return new Flag(base, layers);
+    }
+
+    @Override
+    public List<String> flagPatterns() {
+        List<String> out = new ArrayList<>();
+        var registry = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                .getRegistry(io.papermc.paper.registry.RegistryKey.BANNER_PATTERN);
+        for (org.bukkit.block.banner.PatternType type : registry) {
+            org.bukkit.NamespacedKey key = registry.getKey(type);
+            if (key != null && !key.getKey().equals("base")) {
+                out.add(key.getKey());
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public List<Dye> dyes() {
+        List<Dye> out = new ArrayList<>();
+        for (org.bukkit.DyeColor dye : org.bukkit.DyeColor.values()) {
+            out.add(new Dye(dye.name().toLowerCase(java.util.Locale.ROOT), dye.getColor().asRGB()));
+        }
+        return out;
     }
 
     private boolean erasEnabled() {

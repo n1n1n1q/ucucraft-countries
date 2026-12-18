@@ -505,12 +505,12 @@ dynmap:
 ```yaml
 menu:
   map:
-    pan-range: 12
+    pan-range: 128
 ```
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `menu.map.pan-range` | `12` | How far the land map scrolls from the player, in chunks (0–64). Claims still need `claim.remote-radius`. |
+| `menu.map.pan-range` | `128` | How far the land map scrolls from the player or any of your own claims, in chunks (0–1024). Claims still need `claim.remote-radius`. |
 
 The look and behaviour of the menus (screen overlay and its pack server, panel size,
 distance, controls, interruption rules, sounds, colours) live in `ui.yml`. Their text lives under the `ui-*` keys of

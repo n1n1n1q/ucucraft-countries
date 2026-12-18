@@ -116,12 +116,12 @@ public final class CountryScreen extends Screen {
             column.add(kit.button("invite", c.t("ui-country-invite"), c.t("ui-country-invite-tip"),
                     () -> ui.push(new InviteScreen(c))));
         }
-        column.add(kit.button("treasury", c.t("ui-country-treasury"), c.t("ui-country-treasury-tip"),
-                () -> c.actions.openTreasury(c.viewer)));
+        column.add(Box.row(
+                kit.button("treasury", c.t("ui-country-treasury"), c.t("ui-country-treasury-tip"),
+                        () -> ui.push(new TreasuryScreen(c))).grow(1),
+                kit.button("flag", c.t("ui-country-flag"), c.t(me.leader() ? "ui-country-flag-design-tip" : "ui-country-flag-view-tip"),
+                        () -> ui.push(new FlagScreen(c, card.id()))).grow(1)).gap(4));
         if (me.leader()) {
-            column.add(kit.button("flag", c.t("ui-country-flag"),
-                    c.t(me.holdingBanner() ? "ui-country-flag-tip" : "ui-country-flag-tip-empty"),
-                    me.holdingBanner() ? () -> c.act(ui, "flag") : null));
             column.add(kit.button("rename", c.t("ui-country-rename"), c.t("ui-country-rename-tip"),
                     () -> ui.prompt(c.t("ui-rename-title"), c.t("ui-rename-label"), card.name(),
                             c.data.nameMaxLength(), name -> {
