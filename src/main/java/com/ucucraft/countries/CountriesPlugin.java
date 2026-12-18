@@ -67,6 +67,7 @@ public final class CountriesPlugin extends JavaPlugin {
         // Add keys introduced by newer versions to an existing config.yml. copyDefaults only
         // materialises them on save, so read the merged file back before anything uses it.
         getConfig().options().copyDefaults(true);
+        migrateNameRules();
         saveConfig();
         reloadConfig();
         migrateRanks();
@@ -182,6 +183,20 @@ public final class CountriesPlugin extends JavaPlugin {
             } else {
                 getLogger().info("Dynmap not found; skipping map integration.");
             }
+        }
+    }
+
+    /**
+     * Configs written before Ukrainian names were allowed hold the old ASCII pattern and the
+     * 24-character limit explicitly, so copyDefaults never replaces them. Move those untouched
+     * old defaults to the new ones; anything an admin customised stays as it is.
+     */
+    private void migrateNameRules() {
+        if ("^[A-Za-z0-9_ ]+$".equals(getConfig().getString("country.name-pattern"))) {
+            getConfig().set("country.name-pattern", PluginConfig.DEFAULT_NAME_PATTERN);
+        }
+        if (getConfig().getInt("country.name-max-length") == 24) {
+            getConfig().set("country.name-max-length", PluginConfig.DEFAULT_NAME_MAX_LENGTH);
         }
     }
 

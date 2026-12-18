@@ -9,6 +9,14 @@ import org.bukkit.plugin.Plugin;
 
 public final class PluginConfig {
 
+    public static final int DEFAULT_NAME_MAX_LENGTH = 32;
+    /**
+     * Latin and Ukrainian letters, digits, underscore and space, plus an apostrophe (' ’ ʼ) that
+     * sits between two letters, as in Подвір'я.
+     */
+    public static final String DEFAULT_NAME_PATTERN =
+            "^(?:[A-Za-z0-9_ АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]*[A-Za-zАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]['’ʼ](?=[A-Za-zАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]))*[A-Za-z0-9_ АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]+$";
+
     private final Plugin plugin;
 
     public PluginConfig(Plugin plugin) {
@@ -39,11 +47,11 @@ public final class PluginConfig {
     }
 
     public int nameMaxLength() {
-        return cfg().getInt("country.name-max-length", 24);
+        return cfg().getInt("country.name-max-length", DEFAULT_NAME_MAX_LENGTH);
     }
 
     public String namePattern() {
-        return cfg().getString("country.name-pattern", "^[A-Za-z0-9_ ]+$");
+        return cfg().getString("country.name-pattern", DEFAULT_NAME_PATTERN);
     }
 
     public int listPageSize() {

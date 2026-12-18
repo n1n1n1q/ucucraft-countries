@@ -46,7 +46,7 @@ help-admin: "<yellow>/country admin</yellow> <gray>- Адмін-інструме
 
 name-too-short: "<red>Назва має містити щонайменше {min} символів."
 name-too-long: "<red>Назва може містити щонайбільше {max} символів."
-name-invalid: "<red>У назві є недопустимі символи."
+name-invalid: "<red>Назва може містити латинські або українські літери, цифри, пробіли та _. Апостроф має стояти між двома літерами."
 name-taken: "<red>Країна <yellow>{country}</yellow> уже існує."
 
 already-in-country: "<red>Ви вже належите до країни."

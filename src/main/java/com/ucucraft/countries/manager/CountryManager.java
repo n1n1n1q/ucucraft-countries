@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -59,7 +60,7 @@ public final class CountryManager {
     }
 
     public Country getByName(String name) {
-        return byKey.get(name.toLowerCase());
+        return byKey.get(Country.keyOf(name));
     }
 
     public Country getById(UUID id) {
@@ -85,7 +86,7 @@ public final class CountryManager {
         if (!Pattern.matches(config.namePattern(), name)) {
             return NameStatus.INVALID;
         }
-        if (byKey.containsKey(name.toLowerCase())) {
+        if (byKey.containsKey(Country.keyOf(name))) {
             return NameStatus.TAKEN;
         }
         return NameStatus.OK;
@@ -164,7 +165,7 @@ public final class CountryManager {
 
     public List<Country> allSorted() {
         List<Country> list = new ArrayList<>(byKey.values());
-        list.sort(Comparator.comparing(c -> c.getName().toLowerCase()));
+        list.sort(Comparator.comparing(c -> c.getName().toLowerCase(Locale.ROOT)));
         return list;
     }
 

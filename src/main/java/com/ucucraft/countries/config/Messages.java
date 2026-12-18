@@ -89,10 +89,66 @@ public final class Messages {
     }
 
     private String apply(String text, String... placeholders) {
-        for (int i = 0; i + 1 < placeholders.length; i += 2) {
-            text = text.replace("{" + placeholders[i] + "}", placeholders[i + 1]);
+        return fill(text, placeholders);
+    }
+
+    /**
+     * Fills {name} placeholders in a MiniMessage template in one pass. A value that lands in a
+     * quoted tag argument, as in hover:show_text:'Join {country}', has that quote and backslashes
+     * escaped, so an apostrophe in a country name cannot end the argument early. Values are not
+     * scanned for further placeholders.
+     */
+    static String fill(String template, String... placeholders) {
+        if (placeholders.length < 2) {
+            return template;
         }
-        return text;
+        StringBuilder out = new StringBuilder(template.length() + 32);
+        boolean inTag = false;
+        char quote = 0;
+        for (int i = 0; i < template.length(); i++) {
+            char ch = template.charAt(i);
+            if (ch == '{') {
+                int end = template.indexOf('}', i + 1);
+                String value = end < 0 ? null : value(template.substring(i + 1, end), placeholders);
+                if (value != null) {
+                    out.append(quote == 0 ? value : escape(value, quote));
+                    i = end;
+                    continue;
+                }
+            }
+            if (ch == '\\' && i + 1 < template.length()) {
+                out.append(ch).append(template.charAt(++i));
+                continue;
+            }
+            if (quote != 0) {
+                if (ch == quote) {
+                    quote = 0;
+                }
+            } else if (inTag) {
+                if ((ch == '\'' || ch == '"') && template.charAt(i - 1) == ':') {
+                    quote = ch;
+                } else if (ch == '>') {
+                    inTag = false;
+                }
+            } else if (ch == '<') {
+                inTag = true;
+            }
+            out.append(ch);
+        }
+        return out.toString();
+    }
+
+    private static String value(String name, String[] placeholders) {
+        for (int i = 0; i + 1 < placeholders.length; i += 2) {
+            if (placeholders[i].equals(name)) {
+                return placeholders[i + 1];
+            }
+        }
+        return null;
+    }
+
+    private static String escape(String value, char quote) {
+        return value.replace("\\", "\\\\").replace(String.valueOf(quote), "\\" + quote);
     }
 
     public Component component(String key, String... placeholders) {

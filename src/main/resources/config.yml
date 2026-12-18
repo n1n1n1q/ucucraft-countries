@@ -24,9 +24,11 @@ announce:
 
 country:
   name-min-length: 3
-  name-max-length: 24
-  # Allowed characters for country names. Space is included so names can be multiple words.
-  name-pattern: "^[A-Za-z0-9_ ]+$"
+  name-max-length: 32
+  # Allowed characters for country names: Latin and Ukrainian letters, digits, underscore and
+  # space (so names can be multiple words), plus an apostrophe (' ’ or ʼ) between two letters,
+  # as in Подвір'я. Length counts characters, so Cyrillic is not penalised.
+  name-pattern: "^(?:[A-Za-z0-9_ АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]*[A-Za-zАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]['’ʼ](?=[A-Za-zАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]))*[A-Za-z0-9_ АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]+$"
 
 # The country hierarchy, from the top. The first rank belongs to the leader alone and has every
 # permission; new members join at the last rank. Displays are MiniMessage.

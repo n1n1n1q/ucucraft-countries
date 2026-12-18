@@ -28,8 +28,8 @@ final class Fixture implements MenuData {
         this.kind = kind;
         this.stress = kind == Kind.STRESS;
         String[] names = stress
-                ? new String[]{"WWWWWWWWWWWWWWWWWWWWWWWW", "Mmmmmmmmmmmmmmmmmmmmmmmm", "The Grand Duchy of Long",
-                "Republic of Everywhere", "@@@@@@@@@@@@@@@@@@@@@@@@", "Iiiiiiiiiiiiiiiiiiiiiiii", "Avalon", "Nordmark",
+                ? new String[]{"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "Mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm", "The Grand Duchy of Long",
+                "Велике Князівство Щасливої Землі", "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@", "ЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖ", "Avalon", "Nordmark",
                 "Sunreach", "Kestrel Isles", "Duskwater", "Emberfall"}
                 : new String[]{"Avalon", "Nordmark", "Sunreach", "Kestrel Isles", "Duskwater", "Emberfall"};
         Relation[] relations = {Relation.OWN, Relation.ALLY, Relation.WAR, Relation.NEUTRAL, Relation.NEUTRAL, Relation.ALLY};
@@ -393,7 +393,7 @@ final class Fixture implements MenuData {
 
     @Override
     public int nameMaxLength() {
-        return 24;
+        return 32;
     }
 
     @Override

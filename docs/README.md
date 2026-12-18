@@ -37,6 +37,10 @@ A Paper (26.4) plugin for creating and managing countries.
 `/c` is an alias for `/country`. `/path ...` and `/accept` are short forms of
 `/country path ...` and `/country accept`. `/country help` lists every command. Country names
 may contain spaces and tab-complete word by word.
+By default a name is 3–32 Latin or Ukrainian letters, digits, underscores and spaces, with an
+apostrophe (`'`, `’` or `ʼ`) allowed between two letters, as in Подвір'я
+(`country.name-pattern` and `country.name-max-length` in `config.yml`). The three apostrophes
+count as one, so Подвір'я and Подвір’я are the same country.
 
 Admin: `/country admin <complete|revoke|setera|setpath|reload|uitest|rating|grace|shield|breach> ...`,
 from the console too. `uitest` checks the menus on the live server (see [UI.md](UI.md#testing)).

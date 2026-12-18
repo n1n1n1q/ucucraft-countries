@@ -46,7 +46,7 @@ help-admin: "<yellow>/country admin</yellow> <gray>- Admin tools: eras, paths, r
 
 name-too-short: "<red>The name must be at least {min} characters."
 name-too-long: "<red>The name can be at most {max} characters."
-name-invalid: "<red>That name contains invalid characters."
+name-invalid: "<red>Names use Latin or Ukrainian letters, digits, spaces and _. An apostrophe has to sit between two letters."
 name-taken: "<red>A country named <yellow>{country}</yellow> already exists."
 
 already-in-country: "<red>You are already in a country."

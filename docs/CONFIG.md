@@ -42,15 +42,15 @@ by id; see [README.md](README.md#messages).
 ```yaml
 country:
   name-min-length: 3
-  name-max-length: 24
-  name-pattern: "^[A-Za-z0-9_ ]+$"
+  name-max-length: 32
+  name-pattern: "^(?:[A-Za-z0-9_ АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]*[A-Za-zАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]['’ʼ](?=[A-Za-zАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]))*[A-Za-z0-9_ АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя]+$"
 ```
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `country.name-min-length` | `3` | Rejected below this with `name-too-short`. |
-| `country.name-max-length` | `24` | Rejected above this with `name-too-long`. |
-| `country.name-pattern` | `^[A-Za-z0-9_ ]+$` | Java regex the whole name must match. The space is what allows multi-word names; drop it to force single words. |
+| `country.name-max-length` | `32` | Rejected above this with `name-too-long`. |
+| `country.name-pattern` | Latin and Ukrainian letters, digits, `_`, space, and an apostrophe between two letters | Java regex the whole name must match. The space is what allows multi-word names; drop it from both character classes to force single words. The apostrophes `'`, `’` and `ʼ` count as one character when names are compared. Configs still holding the old `^[A-Za-z0-9_ ]+$` (or a max length of `24`) are moved to the new defaults on startup. |
 
 Names are unique case-insensitively. Multi-word names work in every command and tab-complete
 word by word; quotes (`/country info "Mali Nalisniki"`) are accepted but not required.

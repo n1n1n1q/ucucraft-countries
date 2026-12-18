@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -61,7 +62,15 @@ public final class Country {
     }
 
     public String key() {
-        return name.toLowerCase();
+        return keyOf(name);
+    }
+
+    /**
+     * Lookup key for a country name: lower case, with the typographic apostrophes ’ and ʼ folded
+     * into ', so Подвір'я, Подвір’я and Подвірʼя are one name however it was typed.
+     */
+    public static String keyOf(String name) {
+        return name.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replace('\u02BC', '\'');
     }
 
     public UUID getLeader() {
