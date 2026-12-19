@@ -65,7 +65,7 @@ No known bugs. Recent fixes covered menu icons facing the viewer, banners and he
 - [ ] Ingredient names show in the client's language, with "or similar" / "чи подібне" for planks and the like
 - [ ] The Netherite Age's name and the Shadows path name are hard to read (uitest: contrast below 3); pick lighter colours in `eras.yml` and `paths.yml` if players agree
 
-### Twelve eras: crafting gates and the redstone use gate
+### Twelve eras: crafting gates and the redstone use gate · #11
 
 **Kind:** Needs testing · **Environment:** live server, survival, a country moved with `/country admin setera`
 
