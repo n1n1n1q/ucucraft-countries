@@ -362,12 +362,12 @@ final class LiveMenuData implements MenuData {
                         fraction, requirement.isMet(country)));
             }
             readiness = next.getRequirements().isEmpty() ? 1 : sum / next.getRequirements().size();
-            List<Material> materials = services.eras.registry().unlocks(next.getIndex());
-            for (Material material : materials.subList(0, Math.min(UNLOCKS_SHOWN, materials.size()))) {
-                unlocks.add(id(material).replace('_', ' '));
+            List<com.ucucraft.countries.era.Unlock> lines = services.eras.registry().entries(next.getIndex());
+            for (var line : lines.subList(0, Math.min(UNLOCKS_SHOWN, lines.size()))) {
+                unlocks.add(plain(unlockName(line)));
             }
-            if (materials.size() > UNLOCKS_SHOWN) {
-                unlocks.add(services.messages.text("ui-progress-more", "count", String.valueOf(materials.size() - UNLOCKS_SHOWN)));
+            if (lines.size() > UNLOCKS_SHOWN) {
+                unlocks.add(services.messages.text("ui-progress-more", "count", String.valueOf(lines.size() - UNLOCKS_SHOWN)));
             }
         }
         return new EraView(ladder,
@@ -400,8 +400,8 @@ final class LiveMenuData implements MenuData {
                     done ? 1 : requirement.fraction(country), done || requirement.isMet(country)));
         }
         List<EraUnlock> items = new ArrayList<>();
-        for (Material material : services.eras.registry().unlocks(index)) {
-            items.add(new EraUnlock(material(material), itemName(material), recipe(material)));
+        for (var line : services.eras.registry().entries(index)) {
+            items.add(unlock(line));
         }
         List<EraUnlock> ships = new ArrayList<>();
         var shipEras = services.plugin.getConfig().getConfigurationSection("blockships.eras");
@@ -455,36 +455,67 @@ final class LiveMenuData implements MenuData {
         return spaced.isEmpty() ? spaced : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
     }
 
-    private final java.util.Map<Material, java.util.Optional<Recipe>> recipes = new java.util.HashMap<>();
+    /** One line of an era's unlocks: its icon, its name (a family adds "or similar") and its recipe. */
+    private EraUnlock unlock(com.ucucraft.countries.era.Unlock line) {
+        if (line.customId() != null) {
+            ItemStack stack = customStack(line.customId());
+            IconRef icon = stack == null ? IconRef.of("minecraft:barrier") : new IconRef("ucucraft:" + line.customId(), stack);
+            return new EraUnlock(icon, unlockName(line), stack == null ? null : recipe(stack.getType(), line.customId()));
+        }
+        Material shown = line.shown();
+        return new EraUnlock(material(shown), unlockName(line), recipe(shown, null));
+    }
+
+    private Component unlockName(com.ucucraft.countries.era.Unlock line) {
+        if (line.customId() != null) {
+            ItemStack stack = customStack(line.customId());
+            return stack != null && stack.getItemMeta() != null && stack.getItemMeta().hasItemName()
+                    ? stack.getItemMeta().itemName() : Component.text(pretty(line.customId()));
+        }
+        Component name = itemName(line.shown());
+        return line.family() ? name.append(services.messages.component("ui-recipe-any")) : name;
+    }
+
+    private final java.util.Map<String, java.util.Optional<ItemStack>> customStacks = new java.util.HashMap<>();
+
+    /** The UCUCraft Items stack for an id, cached; null without that plugin or that id. */
+    private ItemStack customStack(String id) {
+        return customStacks.computeIfAbsent(id, k -> java.util.Optional.ofNullable(com.ucucraft.countries.era.CustomItems.create(k)))
+                .map(ItemStack::clone).orElse(null);
+    }
+
+    private final java.util.Map<String, java.util.Optional<Recipe>> recipes = new java.util.HashMap<>();
 
     /** The server's recipe for the item (vanilla or a plugin's), cached; null when it has none. */
-    private Recipe recipe(Material material) {
-        return recipes.computeIfAbsent(material, m -> {
+    private Recipe recipe(Material material, String customId) {
+        return recipes.computeIfAbsent(customId != null ? "item:" + customId : material.name(), k -> {
             try {
-                return java.util.Optional.ofNullable(findRecipe(m));
+                return java.util.Optional.ofNullable(findRecipe(material, customId));
             } catch (RuntimeException e) {
-                services.plugin.getLogger().warning("Recipe lookup for " + m + " failed: " + e);
+                services.plugin.getLogger().warning("Recipe lookup for " + k + " failed: " + e);
                 return java.util.Optional.empty();
             }
         }).orElse(null);
     }
 
     /**
-     * A crafting recipe, else a smithing one. Among several, the one keyed like the item itself
-     * (minecraft:copper_block, not copper_block_from_...) wins, then any vanilla one.
+     * A crafting recipe, else a smithing one, whose result is this very item: a custom item's
+     * recipe for a custom item, a vanilla one for a vanilla item. Among several, the one keyed like
+     * the item itself (minecraft:copper_block, not copper_block_from_...) wins, then any vanilla one.
      */
-    private Recipe findRecipe(Material material) {
+    private Recipe findRecipe(Material material, String customId) {
         org.bukkit.inventory.Recipe best = null;
         int bestScore = -1;
         for (org.bukkit.inventory.Recipe r : Bukkit.getRecipesFor(new ItemStack(material))) {
             int score = r instanceof org.bukkit.inventory.ShapedRecipe || r instanceof org.bukkit.inventory.ShapelessRecipe ? 2
                     : r instanceof org.bukkit.inventory.SmithingTransformRecipe ? 1 : -1;
-            if (score < 0 || r.getResult().getType() != material) {
+            if (score < 0 || r.getResult().getType() != material
+                    || !java.util.Objects.equals(customId, com.ucucraft.countries.era.Unlock.customId(r.getResult()))) {
                 continue;
             }
             if (r instanceof org.bukkit.Keyed keyed) {
                 if (keyed.getKey().getNamespace().equals("minecraft")) score += 10;
-                if (keyed.getKey().getKey().equals(id(material))) score += 20;
+                if (keyed.getKey().getKey().equals(customId != null ? customId : id(material))) score += 20;
             }
             if (score > bestScore) {
                 best = r;
@@ -530,7 +561,14 @@ final class LiveMenuData implements MenuData {
             several = all.size() > 1;
             shown = all.stream().filter(m -> m.name().startsWith("OAK_")).findFirst().orElse(all.getFirst());
         } else if (choice instanceof org.bukkit.inventory.RecipeChoice.ExactChoice exact && !exact.getChoices().isEmpty()) {
-            shown = exact.getChoices().getFirst().getType();
+            ItemStack first = exact.getChoices().getFirst();
+            String custom = com.ucucraft.countries.era.Unlock.customId(first);
+            if (custom != null) {
+                // A custom ingredient (rose gold ingot) is drawn and named as itself, not as its vehicle item.
+                Component name = first.getItemMeta().hasItemName() ? first.getItemMeta().itemName() : Component.text(pretty(custom));
+                return new EraUnlock(new IconRef("ucucraft:" + custom, first.clone()), name);
+            }
+            shown = first.getType();
             several = exact.getChoices().size() > 1;
         }
         if (shown == null || shown.isAir()) {

@@ -251,7 +251,7 @@ contents, `/country admin reload`. It shows up in `/path list` immediately.
 that era get the tier at once.
 
 **Change the cadence.** The shipped ladder unlocks on `copper-age`, `gold-age`,
-`netherite-age` (every second era). For a tier per era, give each path a tier for every era
+`netherite-age`, the third, seventh and twelfth eras. For a tier per era, give each path a tier for every era
 id; for two milestones only, delete one tier from each path.
 
 **Retune.** Every number — `amount`, `multiplier`, `flat`, `per-member`, `radius`,

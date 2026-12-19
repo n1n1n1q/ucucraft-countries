@@ -89,7 +89,10 @@ and `requirement.<id>` (main file). The bundled `uk` files translate all of them
   dynmap and the land map range (full reference: [CONFIG.md](CONFIG.md)).
 - `ui.yml` — menu panel size, distance, controls, interruption rules, sounds and colours
   (full reference: [UI.md](UI.md)).
-- `eras.yml` — the era ladder, its requirements and material gating.
+- `eras.yml` — the twelve-era ladder, its requirements and what each era unlocks. An era
+  unlocks crafting: a vanilla item (`IRON_INGOT`), a family (`"*COPPER_LANTERN"`) or a UCUCraft
+  Items custom item (`item:rose_gold_ingot`). Looted gear works for anyone; only the items in
+  `settings.gate.use-and-place` (the redstone parts) also wait for their era to be placed or used.
 - `paths.yml` — the paths, the eras that unlock their tiers and every buff number
   (full reference: [PATHS.md](PATHS.md)).
 - `lang/<language>.yml`, `lang/eras/<language>.yml`, `lang/paths/<language>.yml` —

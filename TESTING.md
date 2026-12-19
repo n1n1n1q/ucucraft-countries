@@ -41,7 +41,7 @@ No known bugs. Recent fixes covered menu icons facing the viewer, banners and he
 **Kind:** Needs testing
 
 - [ ] Era requirements and the vault; `/country admin complete`, `revoke` and `setera`
-- [ ] Material gating per era, and BlockShips ship recipes unlocking by era
+- [ ] BlockShips ship recipes unlocking by era
 - [ ] Each of the five paths: choose, buffs at Copper, Golden and Netherite, scopes such as own claims, night and sneaking, and `/path use`
 
 ### Charter Hall menus · #9
@@ -63,4 +63,18 @@ No known bugs. Recent fixes covered menu icons facing the viewer, banners and he
 - [ ] Clicking a craft opens its recipe; A / D and the arrows step through the era's crafts; sneak goes back
 - [ ] Grids look right for a shaped recipe, a shapeless one, one that makes several (iron door × 3) and a smithing one (netherite gear)
 - [ ] Ingredient names show in the client's language, with "or similar" / "чи подібне" for planks and the like
-- [ ] Era 8's name and the Shadows path name are hard to read (uitest: contrast below 3); pick lighter colours in `eras.yml` and `paths.yml` if players agree
+- [ ] The Netherite Age's name and the Shadows path name are hard to read (uitest: contrast below 3); pick lighter colours in `eras.yml` and `paths.yml` if players agree
+
+### Twelve eras: crafting gates and the redstone use gate
+
+**Kind:** Needs testing · **Environment:** live server, survival, a country moved with `/country admin setera`
+
+Tried on a local server with a real client: in the Stone Age redstone dust was refused with "locked until the Age of Mechanisms", while a bow, a golden apple and rose gold armour could be used and worn; in the Netherite Age the dust placed. EC2's untouched `eras.yml` should upgrade to the new ladder on its own.
+
+- [ ] The live server's `eras.yml` lists twelve eras after the update (or was customised and kept)
+- [ ] Crafting a gated item (bow in the Stone Age, iron pickaxe before Iron, rose gold before Golden) is refused with the right era named; smithing netherite gear before Netherite too
+- [ ] Looted or traded gear above the era works: wearing, hitting, eating, shooting
+- [ ] Redstone parts can't be placed or clicked before the Age of Mechanisms, levers and hoppers found in the world included
+- [ ] Era pages show families once ("Copper Lantern or similar") and custom items with their own icon and recipe
+- [ ] Payments are reachable in every ore province: one option of each choice can be gathered locally
+

@@ -352,7 +352,7 @@ breach:
   fuse-ticks: 60
   power: 2.0
   immune: [BEDROCK, OBSIDIAN, CRYING_OBSIDIAN, REINFORCED_DEEPSLATE, RESPAWN_ANCHOR, BARRIER, END_PORTAL_FRAME]
-  era: iron-age
+  era: gunpowder-age
   recipe:
     shape: ["TBT", "IOI", "TBT"]
     ingredients: { T: TNT, B: BLAZE_POWDER, I: IRON_BLOCK, O: OBSIDIAN }
@@ -364,7 +364,7 @@ breach:
 | `breach.fuse-ticks` | `60` | Ticks from placing to the blast (3 s). |
 | `breach.power` | `2.0` | Explosion power, 0.5–8. Vanilla TNT is 4. |
 | `breach.immune` | see above | Blocks it never breaks. |
-| `breach.era` | `iron-age` | Era id the crafter's country must have reached. Empty for none. |
+| `breach.era` | `gunpowder-age` | Era id the crafter's country must have reached, the one that unlocks TNT. Empty for none. |
 | `breach.recipe` | see above | Shaped recipe: up to three rows and a letter for each material. |
 
 Admins hand charges out with `/country admin breach [player] [amount]`.

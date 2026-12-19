@@ -1,9 +1,16 @@
 # Era customization.
 #
 # 'eras' is an ordered list - position in the list is the era index.
-# 'unlocks' gates materials: a material becomes craftable/placeable/usable only once the
-# country reaches the era that lists it. Materials listed nowhere are ALWAYS allowed, so
-# only list what you actually want to gate.
+# 'unlocks' gates items: an item becomes craftable only once the country reaches the era
+# that lists it (placing and using wait as well for the items in settings.gate.use-and-place). Items listed nowhere are ALWAYS allowed, so
+# only list what you actually want to gate. Each entry is one of:
+#   IRON_INGOT            a vanilla item
+#   "*COPPER_LANTERN"     every item whose id matches (here the plain, weathered and waxed
+#                         lanterns); the menus show one icon for the whole family
+#   item:rose_gold_ingot  a UCUCraft Items custom item, by its id. A custom item follows its
+#                         own entry only, never the vanilla item it is built on.
+# For the use-and-place items, "use" covers right-clicking with the item, hitting and mining
+# with it, eating and wearing it, a totem saving you, and opening the block wherever it stands.
 #
 # Menu look:
 #   icon     Item shown for the era in the menus
@@ -21,6 +28,9 @@
 #   active_minutes minutes: N   (one country minute per minute with an active member)
 #   time_in_era hours: N
 #   members     amount: N
+#
+# The shipped ladder keeps every regional choice the ore provinces need: within a
+# resource_choice, one fully funded option pays.
 #   admin       id: <criteria-id>, display: "<text>"   (closed via /country admin complete)
 
 settings:
@@ -38,9 +48,37 @@ settings:
   # Announce ascensions to the whole server.
   broadcast: true
   gate:
+    # Crafting and smithing an item wait for the era that unlocks it.
     craft: true
+    # Placing and using wait too, but only for the items below, so armour, weapons and tools a
+    # player loots or takes from a fallen enemy work for anyone. Same syntax as 'unlocks'; an
+    # item listed here that no era unlocks is never held back.
     place: true
     use: true
+    use-and-place:
+      - REDSTONE
+      - REDSTONE_TORCH
+      - REDSTONE_BLOCK
+      - REPEATER
+      - COMPARATOR
+      - LEVER
+      - PISTON
+      - STICKY_PISTON
+      - OBSERVER
+      - DISPENSER
+      - DROPPER
+      - HOPPER
+      - CRAFTER
+      - DAYLIGHT_DETECTOR
+      - TARGET
+      - REDSTONE_LAMP
+      - NOTE_BLOCK
+      - TRIPWIRE_HOOK
+      - POWERED_RAIL
+      - DETECTOR_RAIL
+      - ACTIVATOR_RAIL
+      - SCULK_SENSOR
+      - CALIBRATED_SCULK_SENSOR
     message-cooldown-ms: 2000
 
 eras:
@@ -53,18 +91,42 @@ eras:
     base-chunk-limit: 4
     additional-chunks-per-player: 1
 
+  # Hunting, fishing and keeping animals.
   - id: settlement
     display: "<green>Settlement</green>"
     icon: HAY_BLOCK
     sprite: "block/hay_block_side"
-    unlocks: [BARREL, SMOKER, CAMPFIRE]
+    unlocks:
+      - BARREL
+      - SMOKER
+      - CAMPFIRE
+      - SOUL_CAMPFIRE
+      - COMPOSTER
+      - LOOM
+      - FLETCHING_TABLE
+      - BOW
+      - ARROW
+      - FISHING_ROD
+      - LEAD
+      - LEATHER_HORSE_ARMOR
+      - "*BUNDLE"
+      - item:waterskin
+      - item:straw_hat
+      - item:fur_hood
+      - item:fur_coat
+      - item:linen_shirt
+      - item:snowshoes
+      - item:umbrella
     requirements:
       - type: active_minutes
-        minutes: 15
+        minutes: 30
       - type: resource_choice
-        items: { COBBLESTONE: 96, COBBLED_DEEPSLATE: 96, SANDSTONE: 48, GRAVEL: 96 }
+        items: { COBBLESTONE: 192, COBBLED_DEEPSLATE: 192, SANDSTONE: 96, GRAVEL: 192 }
       - type: resource_choice
-        items: { BREAD: 12, COOKED_COD: 12, BAKED_POTATO: 16, COOKED_BEEF: 8, DRIED_KELP: 48 }
+        items: { BREAD: 24, COOKED_COD: 24, BAKED_POTATO: 32, COOKED_BEEF: 16, DRIED_KELP: 96 }
+      - type: statistic
+        statistic: ANIMALS_BRED
+        amount: 6
     vault-caps: { copper: 64, iron: 16, gold: 8, diamond: 4 }
     base-chunk-limit: 6
     additional-chunks-per-player: 1
@@ -80,22 +142,36 @@ eras:
       - COPPER_PICKAXE
       - COPPER_SHOVEL
       - COPPER_HOE
+      - COPPER_SPEAR
       - COPPER_HELMET
       - COPPER_CHESTPLATE
       - COPPER_LEGGINGS
       - COPPER_BOOTS
-      - COPPER_SPEAR
+      - COPPER_HORSE_ARMOR
+      - COPPER_NAUTILUS_ARMOR
       - CUT_COPPER
       - LIGHTNING_ROD
+      - COPPER_TORCH
+      - "*COPPER_LANTERN"
+      - "*COPPER_CHEST"
+      - "*COPPER_BARS"
+      - "*COPPER_CHAIN"
+      - SPYGLASS
+      - BRUSH
+      - item:copper_rod
+      - item:weather_vane
+      - item:thermometer
     requirements:
       - type: active_minutes
-        minutes: 30
+        minutes: 60
+      - type: time_in_era
+        hours: 1
       - type: resource
-        items: { FURNACE: 4 }
+        items: { FURNACE: 6 }
       - type: resource_choice
-        items: { CHARCOAL: 32, COAL: 32, DRIED_KELP_BLOCK: 12 }
+        items: { CHARCOAL: 64, COAL: 64, DRIED_KELP_BLOCK: 24 }
       - type: resource_choice
-        items: { RAW_COPPER: 24, BRICK: 48, GLASS: 64 }
+        items: { RAW_COPPER: 48, BRICK: 96, GLASS: 128 }
     vault-caps: { copper: 128, iron: 32, gold: 16, diamond: 8 }
     base-chunk-limit: 8
     additional-chunks-per-player: 2
@@ -103,14 +179,23 @@ eras:
   - id: foundry-age
     display: "<red>Foundry Age</red>"
     icon: BRICKS
-    unlocks: [BLAST_FURNACE, STONECUTTER, SMITHING_TABLE]
+    unlocks:
+      - BLAST_FURNACE
+      - STONECUTTER
+      - SMITHING_TABLE
+      - GRINDSTONE
+      - BELL
+      - item:blacksmith_hammer
+      - item:storm_glass
     requirements:
       - type: active_minutes
-        minutes: 45
+        minutes: 120
+      - type: time_in_era
+        hours: 3
       - type: resource_choice
-        items: { COPPER_INGOT: 64, BRICK: 96, SMOOTH_STONE: 96 }
+        items: { COPPER_INGOT: 128, BRICK: 192, SMOOTH_STONE: 192 }
       - type: resource_choice
-        items: { CHARCOAL: 48, COAL: 48, DRIED_KELP_BLOCK: 16 }
+        items: { CHARCOAL: 96, COAL: 96, DRIED_KELP_BLOCK: 32 }
     vault-caps: { copper: 192, iron: 64, gold: 24, diamond: 12 }
     base-chunk-limit: 10
     additional-chunks-per-player: 2
@@ -121,29 +206,109 @@ eras:
     unlocks:
       - IRON_INGOT
       - IRON_BLOCK
-      - IRON_PICKAXE
       - IRON_SWORD
       - IRON_AXE
-      - IRON_HOE
+      - IRON_PICKAXE
       - IRON_SHOVEL
+      - IRON_HOE
       - IRON_SPEAR
-      - IRON_CHESTPLATE
       - IRON_HELMET
+      - IRON_CHESTPLATE
       - IRON_LEGGINGS
       - IRON_BOOTS
-      - ANVIL
+      - CHAINMAIL_HELMET
+      - CHAINMAIL_CHESTPLATE
+      - CHAINMAIL_LEGGINGS
+      - CHAINMAIL_BOOTS
+      - IRON_HORSE_ARMOR
+      - IRON_NAUTILUS_ARMOR
       - SHIELD
+      - ANVIL
+      - CHIPPED_ANVIL
+      - DAMAGED_ANVIL
+      - BUCKET
+      - SHEARS
+      - FLINT_AND_STEEL
+      - CAULDRON
+      - IRON_BARS
+      - IRON_DOOR
+      - IRON_TRAPDOOR
+      - IRON_CHAIN
+      - LANTERN
+      - SOUL_LANTERN
+      - HEAVY_WEIGHTED_PRESSURE_PLATE
+      - SADDLE
+      - "*_HARNESS"
+      - WOLF_ARMOR
+      - item:iron_rod
+      - item:lockpick
+      - item:hobnail_boots
+      - item:ice_skates
+      - item:hand_warmer
     requirements:
       - type: active_minutes
-        minutes: 90
+        minutes: 240
+      - type: time_in_era
+        hours: 6
       - type: resource_choice
-        items: { COPPER_BLOCK: 16, STONE_BRICKS: 192, DEEPSLATE_BRICKS: 160 }
+        items: { COPPER_BLOCK: 32, STONE_BRICKS: 384, DEEPSLATE_BRICKS: 320 }
       - type: resource_choice
-        items: { RAW_IRON: 24, LEATHER: 40, COOKED_COD: 64 }
+        items: { RAW_IRON: 48, LEATHER: 80, COOKED_COD: 128 }
       - type: resource_choice
-        items: { CHARCOAL: 64, COAL: 64, DRIED_KELP_BLOCK: 24 }
+        items: { CHARCOAL: 128, COAL: 128, DRIED_KELP_BLOCK: 48 }
+      - type: statistic
+        statistic: MOB_KILLS
+        amount: 100
     vault-caps: { copper: 256, iron: 192, gold: 48, diamond: 16 }
     base-chunk-limit: 12
+    additional-chunks-per-player: 2
+
+  # Redstone, rails and crossbows.
+  - id: mechanism-age
+    display: "<#e05a47>Age of Mechanisms</#e05a47>"
+    icon: REDSTONE_BLOCK
+    unlocks:
+      - REDSTONE
+      - REDSTONE_TORCH
+      - REDSTONE_BLOCK
+      - REPEATER
+      - COMPARATOR
+      - LEVER
+      - PISTON
+      - STICKY_PISTON
+      - OBSERVER
+      - DISPENSER
+      - DROPPER
+      - HOPPER
+      - CRAFTER
+      - DAYLIGHT_DETECTOR
+      - TARGET
+      - REDSTONE_LAMP
+      - NOTE_BLOCK
+      - TRIPWIRE_HOOK
+      - TRAPPED_CHEST
+      - RAIL
+      - DETECTOR_RAIL
+      - ACTIVATOR_RAIL
+      - MINECART
+      - CHEST_MINECART
+      - FURNACE_MINECART
+      - HOPPER_MINECART
+      - CROSSBOW
+      - COMPASS
+    requirements:
+      - type: active_minutes
+        minutes: 360
+      - type: time_in_era
+        hours: 12
+      - type: resource_choice
+        items: { REDSTONE: 160, COPPER_BLOCK: 48, AMETHYST_SHARD: 96 }
+      - type: resource_choice
+        items: { IRON_INGOT: 128, LEATHER: 160, COOKED_COD: 256 }
+      - type: resource
+        items: { STRING: 64 }
+    vault-caps: { copper: 320, iron: 256, gold: 64, diamond: 24 }
+    base-chunk-limit: 14
     additional-chunks-per-player: 2
 
   - id: gold-age
@@ -152,17 +317,108 @@ eras:
     unlocks:
       - GOLD_INGOT
       - GOLD_BLOCK
+      - GOLDEN_SWORD
+      - GOLDEN_AXE
+      - GOLDEN_PICKAXE
+      - GOLDEN_SHOVEL
+      - GOLDEN_HOE
+      - GOLDEN_SPEAR
+      - GOLDEN_HELMET
+      - GOLDEN_CHESTPLATE
+      - GOLDEN_LEGGINGS
+      - GOLDEN_BOOTS
+      - GOLDEN_HORSE_ARMOR
+      - GOLDEN_NAUTILUS_ARMOR
       - GOLDEN_APPLE
+      - GOLDEN_CARROT
+      - GLISTERING_MELON_SLICE
       - CLOCK
       - BREWING_STAND
-      - ENCHANTING_TABLE
+      - POWERED_RAIL
+      - LIGHT_WEIGHTED_PRESSURE_PLATE
+      - item:rose_gold_alloy
+      - item:rose_gold_ingot
+      - item:rose_gold_helmet
+      - item:rose_gold_chestplate
+      - item:rose_gold_leggings
+      - item:rose_gold_boots
+      - item:gilded_rod
     requirements:
+      - type: active_minutes
+        minutes: 480
+      - type: time_in_era
+        hours: 24
       - type: resource_choice
-        items: { IRON_INGOT: 96, COOKED_COD: 160, LEATHER: 96 }
+        items: { IRON_INGOT: 192, COOKED_COD: 320, LEATHER: 192 }
+      - type: resource_choice
+        items: { RAW_GOLD: 64, EMERALD: 32, AMETHYST_SHARD: 128 }
       - type: resource
-        items: { BOOK: 12 }
+        items: { PAPER: 64 }
+      - type: statistic
+        statistic: FISH_CAUGHT
+        amount: 100
     vault-caps: { copper: 384, iron: 384, gold: 128, diamond: 32 }
     base-chunk-limit: 16
+    additional-chunks-per-player: 3
+
+  # Books, enchanting and charts.
+  - id: letters-age
+    display: "<#d9b57a>Age of Letters</#d9b57a>"
+    icon: BOOKSHELF
+    unlocks:
+      - BOOK
+      - WRITABLE_BOOK
+      - BOOKSHELF
+      - CHISELED_BOOKSHELF
+      - LECTERN
+      - ENCHANTING_TABLE
+      - CARTOGRAPHY_TABLE
+      - MAP
+      - NAME_TAG
+      - EXPERIENCE_BOTTLE
+      - item:almanac
+      - item:sea_chart
+    requirements:
+      - type: active_minutes
+        minutes: 600
+      - type: time_in_era
+        hours: 24
+      - type: resource
+        items: { PAPER: 192 }
+      - type: resource_choice
+        items: { LAPIS_LAZULI: 96, AMETHYST_SHARD: 160, GOLD_INGOT: 64 }
+      - type: resource_choice
+        items: { LEATHER: 64, RABBIT_HIDE: 256 }
+    vault-caps: { copper: 448, iron: 448, gold: 192, diamond: 48 }
+    base-chunk-limit: 18
+    additional-chunks-per-player: 3
+
+  # Explosives and fireworks.
+  - id: gunpowder-age
+    display: "<#f08a3c>Age of Gunpowder</#f08a3c>"
+    icon: TNT
+    sprite: "block/tnt_side"
+    unlocks:
+      - TNT
+      - TNT_MINECART
+      - FIREWORK_ROCKET
+      - FIREWORK_STAR
+      - FIRE_CHARGE
+    requirements:
+      - type: active_minutes
+        minutes: 720
+      - type: time_in_era
+        hours: 36
+      - type: resource
+        items: { GUNPOWDER: 128 }
+      - type: resource_choice
+        items: { SAND: 256, RED_SAND: 256, GRAVEL: 384 }
+      - type: statistic
+        statistic: KILL_ENTITY
+        entity: CREEPER
+        amount: 25
+    vault-caps: { copper: 512, iron: 512, gold: 224, diamond: 64 }
+    base-chunk-limit: 19
     additional-chunks-per-player: 3
 
   - id: diamond-age
@@ -171,23 +427,66 @@ eras:
     unlocks:
       - DIAMOND
       - DIAMOND_BLOCK
-      - DIAMOND_PICKAXE
       - DIAMOND_SWORD
       - DIAMOND_AXE
-      - DIAMOND_CHESTPLATE
+      - DIAMOND_PICKAXE
+      - DIAMOND_SHOVEL
+      - DIAMOND_HOE
+      - DIAMOND_SPEAR
       - DIAMOND_HELMET
+      - DIAMOND_CHESTPLATE
       - DIAMOND_LEGGINGS
       - DIAMOND_BOOTS
+      - DIAMOND_HORSE_ARMOR
+      - DIAMOND_NAUTILUS_ARMOR
       - OBSIDIAN
       - ENDER_CHEST
+      - ENDER_EYE
+      - JUKEBOX
+      - item:deepsea_rod
+      - item:shimmer_bucket
     requirements:
+      - type: active_minutes
+        minutes: 900
+      - type: time_in_era
+        hours: 48
       - type: resource_choice
-        items: { GOLD_INGOT: 64, LAPIS_LAZULI: 128, AMETHYST_SHARD: 128, BONE_BLOCK: 32 }
+        items: { GOLD_INGOT: 128, LAPIS_LAZULI: 256, AMETHYST_SHARD: 256, BONE_BLOCK: 64 }
       - type: resource
-        items: { GLASS: 96 }
-    vault-caps: { copper: 512, iron: 512, gold: 256, diamond: 96 }
+        items: { GLASS: 192 }
+    vault-caps: { copper: 576, iron: 576, gold: 256, diamond: 96 }
     base-chunk-limit: 20
     additional-chunks-per-player: 3
+
+  # What trial chambers, ancient cities and the sea floor guard.
+  - id: relic-age
+    display: "<#5cc8b8>Age of Relics</#5cc8b8>"
+    icon: PRISMARINE_BRICKS
+    unlocks:
+      - MACE
+      - HEAVY_CORE
+      - WIND_CHARGE
+      - TRIDENT
+      - CONDUIT
+      - TOTEM_OF_UNDYING
+      - ENCHANTED_GOLDEN_APPLE
+      - RECOVERY_COMPASS
+      - TRIAL_KEY
+      - OMINOUS_TRIAL_KEY
+      - SCULK_SENSOR
+      - CALIBRATED_SCULK_SENSOR
+    requirements:
+      - type: active_minutes
+        minutes: 1080
+      - type: time_in_era
+        hours: 72
+      - type: resource_choice
+        items: { DIAMOND: 48, EMERALD: 160, AMETHYST_BLOCK: 96, GOLD_BLOCK: 24 }
+      - type: resource_choice
+        items: { PRISMARINE_SHARD: 192, NAUTILUS_SHELL: 6, ECHO_SHARD: 6, BREEZE_ROD: 12, HEART_OF_THE_SEA: 1 }
+    vault-caps: { copper: 768, iron: 768, gold: 384, diamond: 160 }
+    base-chunk-limit: 22
+    additional-chunks-per-player: 4
 
   - id: netherite-age
     display: "<dark_red>Netherite Age</dark_red>"
@@ -195,19 +494,32 @@ eras:
     unlocks:
       - NETHERITE_INGOT
       - NETHERITE_BLOCK
-      - NETHERITE_PICKAXE
       - NETHERITE_SWORD
       - NETHERITE_AXE
-      - NETHERITE_CHESTPLATE
+      - NETHERITE_PICKAXE
+      - NETHERITE_SHOVEL
+      - NETHERITE_HOE
+      - NETHERITE_SPEAR
       - NETHERITE_HELMET
+      - NETHERITE_CHESTPLATE
       - NETHERITE_LEGGINGS
       - NETHERITE_BOOTS
+      - NETHERITE_HORSE_ARMOR
+      - NETHERITE_NAUTILUS_ARMOR
       - BEACON
       - ELYTRA
+      - END_CRYSTAL
+      - RESPAWN_ANCHOR
+      - LODESTONE
+      - "*SHULKER_BOX"
     requirements:
+      - type: active_minutes
+        minutes: 1440
+      - type: time_in_era
+        hours: 96
       - type: resource_choice
-        items: { DIAMOND: 32, EMERALD: 128, AMETHYST_BLOCK: 96, GOLD_BLOCK: 24 }
+        items: { DIAMOND: 64, EMERALD: 256, AMETHYST_BLOCK: 128, GOLD_BLOCK: 48 }
       - type: resource
-        items: { BLAZE_ROD: 16 }
+        items: { BLAZE_ROD: 32 }
     base-chunk-limit: 24
     additional-chunks-per-player: 4

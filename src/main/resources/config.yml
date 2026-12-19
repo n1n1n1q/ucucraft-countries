@@ -167,8 +167,9 @@ breach:
   # Explosion power; vanilla TNT is 4.
   power: 2.0
   immune: [BEDROCK, OBSIDIAN, CRYING_OBSIDIAN, REINFORCED_DEEPSLATE, RESPAWN_ANCHOR, BARRIER, END_PORTAL_FRAME]
-  # Era id from eras.yml the crafter's country must have reached; empty for none.
-  era: iron-age
+  # Era id from eras.yml the crafter's country must have reached; empty for none. The shipped
+  # eras.yml unlocks TNT in the Age of Gunpowder, so charges wait for the same era.
+  era: gunpowder-age
   recipe:
     shape: ["TBT", "IOI", "TBT"]
     ingredients:

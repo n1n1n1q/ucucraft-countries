@@ -67,7 +67,7 @@ class RaidRulesTest {
         }
         assertTrue(b.immune().contains(Material.OBSIDIAN));
         assertTrue(b.power() < 4, "smaller than vanilla TNT");
-        assertEquals("iron-age", b.era());
+        assertEquals("gunpowder-age", b.era());
     }
 
     @Test
