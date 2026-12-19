@@ -92,6 +92,8 @@ class ScreensTest {
                 new Named("era-past", c -> new EraScreen(c, 1)),
                 new Named("era-next", c -> new EraScreen(c, 3)),
                 new Named("era-future", c -> new EraScreen(c, 7)),
+                new Named("recipe", c -> new RecipeScreen(c, 3, 0)),
+                new Named("recipe-smithing", c -> new RecipeScreen(c, 3, 6)),
                 new Named("treasury", TreasuryScreen::new),
                 new Named("stewards", StewardsScreen::new),
                 new Named("flag-own", c -> new FlagScreen(c, own)),

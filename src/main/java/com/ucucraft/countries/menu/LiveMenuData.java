@@ -401,7 +401,7 @@ final class LiveMenuData implements MenuData {
         }
         List<EraUnlock> items = new ArrayList<>();
         for (Material material : services.eras.registry().unlocks(index)) {
-            items.add(new EraUnlock(material(material), itemName(material)));
+            items.add(new EraUnlock(material(material), itemName(material), recipe(material)));
         }
         List<EraUnlock> ships = new ArrayList<>();
         var shipEras = services.plugin.getConfig().getConfigurationSection("blockships.eras");
@@ -453,6 +453,94 @@ final class LiveMenuData implements MenuData {
     static String pretty(String id) {
         String spaced = id.toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
         return spaced.isEmpty() ? spaced : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+    }
+
+    private final java.util.Map<Material, java.util.Optional<Recipe>> recipes = new java.util.HashMap<>();
+
+    /** The server's recipe for the item (vanilla or a plugin's), cached; null when it has none. */
+    private Recipe recipe(Material material) {
+        return recipes.computeIfAbsent(material, m -> {
+            try {
+                return java.util.Optional.ofNullable(findRecipe(m));
+            } catch (RuntimeException e) {
+                services.plugin.getLogger().warning("Recipe lookup for " + m + " failed: " + e);
+                return java.util.Optional.empty();
+            }
+        }).orElse(null);
+    }
+
+    /**
+     * A crafting recipe, else a smithing one. Among several, the one keyed like the item itself
+     * (minecraft:copper_block, not copper_block_from_...) wins, then any vanilla one.
+     */
+    private Recipe findRecipe(Material material) {
+        org.bukkit.inventory.Recipe best = null;
+        int bestScore = -1;
+        for (org.bukkit.inventory.Recipe r : Bukkit.getRecipesFor(new ItemStack(material))) {
+            int score = r instanceof org.bukkit.inventory.ShapedRecipe || r instanceof org.bukkit.inventory.ShapelessRecipe ? 2
+                    : r instanceof org.bukkit.inventory.SmithingTransformRecipe ? 1 : -1;
+            if (score < 0 || r.getResult().getType() != material) {
+                continue;
+            }
+            if (r instanceof org.bukkit.Keyed keyed) {
+                if (keyed.getKey().getNamespace().equals("minecraft")) score += 10;
+                if (keyed.getKey().getKey().equals(id(material))) score += 20;
+            }
+            if (score > bestScore) {
+                best = r;
+                bestScore = score;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        int count = Math.max(1, best.getResult().getAmount());
+        List<EraUnlock> slots = new ArrayList<>(java.util.Collections.nCopies(9, (EraUnlock) null));
+        if (best instanceof org.bukkit.inventory.ShapedRecipe shaped) {
+            String[] shape = shaped.getShape();
+            var choices = shaped.getChoiceMap();
+            for (int row = 0; row < Math.min(3, shape.length); row++) {
+                for (int col = 0; col < Math.min(3, shape[row].length()); col++) {
+                    slots.set(row * 3 + col, ingredient(choices.get(shape[row].charAt(col))));
+                }
+            }
+            return new Recipe(Recipe.Kind.CRAFTING, slots, count);
+        }
+        if (best instanceof org.bukkit.inventory.ShapelessRecipe shapeless) {
+            var list = shapeless.getChoiceList();
+            for (int i = 0; i < Math.min(9, list.size()); i++) {
+                slots.set(i, ingredient(list.get(i)));
+            }
+            return new Recipe(Recipe.Kind.CRAFTING, slots, count);
+        }
+        var smithing = (org.bukkit.inventory.SmithingTransformRecipe) best;
+        List<EraUnlock> three = new ArrayList<>();
+        three.add(ingredient(smithing.getTemplate()));
+        three.add(ingredient(smithing.getBase()));
+        three.add(ingredient(smithing.getAddition()));
+        return new Recipe(Recipe.Kind.SMITHING, three, count);
+    }
+
+    /** One ingredient as an icon; a choice of several (any planks) shows the oak one, or the first. */
+    private EraUnlock ingredient(org.bukkit.inventory.RecipeChoice choice) {
+        Material shown = null;
+        boolean several = false;
+        if (choice instanceof org.bukkit.inventory.RecipeChoice.MaterialChoice materials && !materials.getChoices().isEmpty()) {
+            List<Material> all = materials.getChoices();
+            several = all.size() > 1;
+            shown = all.stream().filter(m -> m.name().startsWith("OAK_")).findFirst().orElse(all.getFirst());
+        } else if (choice instanceof org.bukkit.inventory.RecipeChoice.ExactChoice exact && !exact.getChoices().isEmpty()) {
+            shown = exact.getChoices().getFirst().getType();
+            several = exact.getChoices().size() > 1;
+        }
+        if (shown == null || shown.isAir()) {
+            return null;
+        }
+        Component name = itemName(shown);
+        if (several) {
+            name = name.append(services.messages.component("ui-recipe-any"));
+        }
+        return new EraUnlock(material(shown), name);
     }
 
     /** The client shows the item's name in its own language; the fallback is what layout measures. */

@@ -293,7 +293,7 @@ java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain 
 button and click it, sneak to go back, and press F to close. Menus need the small resource pack
 offered on joining; players who declined it are offered it again when they open one. Screens: the hall, the list of countries,
 each country's record and citizens, a draggable land map for claiming, diplomacy, era progress
-with a page for every era, the treasury, the flag designer and paths. Buttons run the same
+with a page for every era (its crafts open their recipes), the treasury, the flag designer and paths. Buttons run the same
 checks as the chat commands, and what a command would have said shows in the panel's status
 bar.
 

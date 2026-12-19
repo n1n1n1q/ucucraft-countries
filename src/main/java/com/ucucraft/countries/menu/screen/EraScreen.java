@@ -28,13 +28,13 @@ public final class EraScreen extends Screen {
 
     static final int REQUIREMENTS_SHOWN = 6;
     static final int ITEM_COLUMNS = 8;
-    static final int ITEM_ROWS = 3;
     static final float ITEM_CELL = 18;
 
     private final MenuContext c;
     private int index;
     private final Kit.Scroll requirementScroll = new Kit.Scroll();
     private final Kit.Scroll itemScroll = new Kit.Scroll();
+    private final Kit.Scroll otherScroll = new Kit.Scroll();
 
     public EraScreen(MenuContext context, int index) {
         this.c = context;
@@ -55,6 +55,7 @@ public final class EraScreen extends Screen {
         index = to;
         requirementScroll.by(-Integer.MAX_VALUE / 2, 0, 0);
         itemScroll.by(-Integer.MAX_VALUE / 2, 0, 0);
+        otherScroll.by(-Integer.MAX_VALUE / 2, 0, 0);
     }
 
     @Override
@@ -66,7 +67,7 @@ public final class EraScreen extends Screen {
         }
         float left = 176;
         return Box.column(header(era),
-                        Box.row(requirements(era).width(left), unlocks(era, width - left - 6).grow(1)).gap(6).grow(1))
+                        Box.row(requirements(era).width(left), unlocks(ui, era, width - left - 6, height - 26 - 5).grow(1)).gap(6).grow(1))
                 .gap(5).id("era");
     }
 
@@ -136,7 +137,7 @@ public final class EraScreen extends Screen {
         return list;
     }
 
-    private Box unlocks(EraDetail era, float width) {
+    private Box unlocks(UiSession ui, EraDetail era, float width, float height) {
         Kit kit = c.kit;
         Box column = Box.column(Label.of(c.t("ui-era-unlocks")).color(kit.c("title")).height(11).id("title"))
                 .id("unlocks").padding(4).gap(4).background(kit.c("surface-sunken"));
@@ -145,24 +146,24 @@ public final class EraScreen extends Screen {
             column.add(kit.muted(c.t("ui-era-unlocks-none")).id("empty"));
             return column;
         }
-        if (!items.isEmpty()) {
-            int columns = Math.max(1, Math.min(ITEM_COLUMNS, (int) ((width - 8 + 2) / (ITEM_CELL + 2))));
-            int visible = columns * ITEM_ROWS;
-            int rowsTotal = (items.size() + columns - 1) / columns;
-            int firstRow = itemScroll.clampTo(rowsTotal, ITEM_ROWS);
-            Box grid = Box.grid(columns, ITEM_CELL, ITEM_CELL).gap(2).id("items");
-            for (int i = firstRow * columns; i < Math.min(items.size(), firstRow * columns + visible); i++) {
-                EraUnlock unlock = items.get(i);
-                grid.add(Box.stack(Icon.of(unlock.icon(), 16)).center().id("u" + i)
-                        .background(kit.c("surface")).tooltip(unlock.name()));
-            }
-            if (rowsTotal > ITEM_ROWS) {
-                grid.onScroll(d -> itemScroll.by(d, rowsTotal, ITEM_ROWS));
-            }
-            column.add(Box.row(kit.muted(c.t("ui-era-items", "count", String.valueOf(items.size()))).grow(1),
-                            rowsTotal > ITEM_ROWS ? kit.dim(c.raw("ui-era-items-scroll")) : null)
-                            .height(10).id("items-title"),
-                    grid);
+        List<EraUnlock> crafts = RecipeScreen.crafts(era);
+        List<EraUnlock> other = items.stream().filter(u -> u.recipe() == null).toList();
+        int columns = Math.max(1, Math.min(ITEM_COLUMNS, (int) ((width - 8 + 2) / (ITEM_CELL + 2))));
+        // Rows of icons that fit under the title, the group titles, the ships and up to three perk lines.
+        int groups = (crafts.isEmpty() ? 0 : 1) + (other.isEmpty() ? 0 : 1);
+        float fixed = 8 + 11 + groups * (4 + 10 + 4) + (era.ships().isEmpty() ? 0 : 4 + 14)
+                + (era.perks().isEmpty() ? 0 : 4 + 30);
+        int fit = Math.max(groups, (int) ((height - fixed + 2 * groups) / (ITEM_CELL + 2)));
+        int craftRows = (crafts.size() + columns - 1) / columns;
+        int otherRows = (other.size() + columns - 1) / columns;
+        int craftShown = other.isEmpty() ? Math.min(craftRows, fit) : Math.max(1, Math.min(craftRows, fit - 1));
+        int otherShown = Math.max(1, Math.min(otherRows, fit - (crafts.isEmpty() ? 0 : craftShown)));
+        if (!crafts.isEmpty()) {
+            column.add(itemGrid("crafts", "ui-era-crafts", crafts, columns, craftShown,
+                    itemScroll, i -> () -> ui.push(new RecipeScreen(c, era.index(), i))));
+        }
+        if (!other.isEmpty()) {
+            column.add(itemGrid("other", "ui-era-other", other, columns, otherShown, otherScroll, null));
         }
         if (!era.ships().isEmpty()) {
             Box ships = Box.row().gap(4).cross(Box.Align.CENTER).height(14).id("ships");
@@ -183,6 +184,38 @@ public final class EraScreen extends Screen {
                     .id("perks").tooltip(Component.text(perks.toString())));
         }
         return column;
+    }
+
+    /**
+     * A titled grid of item icons, scrolled by rows; open(i) is what clicking the i-th item does,
+     * or null for icons that only name the item.
+     */
+    private Box itemGrid(String id, String titleKey, List<EraUnlock> items, int columns, int rows, Kit.Scroll scroll,
+                         java.util.function.IntFunction<Runnable> open) {
+        Kit kit = c.kit;
+        int rowsTotal = (items.size() + columns - 1) / columns;
+        int firstRow = scroll.clampTo(rowsTotal, rows);
+        Box grid = Box.grid(columns, ITEM_CELL, ITEM_CELL).gap(2).id(id);
+        for (int i = firstRow * columns; i < Math.min(items.size(), (firstRow + rows) * columns); i++) {
+            EraUnlock unlock = items.get(i);
+            Box cell = Box.stack(Icon.of(unlock.icon(), 16)).center().id(id.charAt(0) + String.valueOf(i))
+                    .background(kit.c("surface"));
+            if (open != null) {
+                cell.hover(kit.c("surface-hover")).hoverAccent(kit.c("accent"))
+                        .tooltip(unlock.name().append(Component.newline()).append(c.t("ui-era-recipe-tip")))
+                        .onClick(open.apply(i));
+            } else {
+                cell.tooltip(unlock.name());
+            }
+            grid.add(cell);
+        }
+        if (rowsTotal > rows) {
+            grid.onScroll(d -> scroll.by(d, rowsTotal, rows));
+        }
+        return Box.column(Box.row(kit.muted(c.t(titleKey, "count", String.valueOf(items.size()))).grow(1),
+                                rowsTotal > rows ? kit.dim(c.raw("ui-era-items-scroll")) : null)
+                        .height(10).id(id + "-title"),
+                grid).gap(4).id(id + "-group");
     }
 
     @Override

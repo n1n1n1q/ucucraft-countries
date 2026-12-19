@@ -96,9 +96,16 @@ only. The setting is kept between sessions.
   what the next era unlocks, and the advance button. Every ladder icon and both era cards open
   that era's page.
 - **Era**: one era in full: requirements (ticked for passed eras, live progress for the next
-  one), the items and crafts it unlocks (from `eras.yml`), ships (from `blockships.eras`), land
-  allowance, vault reserve caps and the path tiers it brings. The arrows or A / D step through
-  the ladder.
+  one), what it unlocks (from `eras.yml`), ships (from `blockships.eras`), land allowance,
+  vault reserve caps and the path tiers it brings. Unlocked items are split into **Crafts**,
+  those with a crafting or smithing recipe on the server, and **To place or use**, the rest.
+  The icon rows fit the space left by the ships and perks and scroll when there are more. The
+  arrows or A / D step through the ladder.
+- **Recipe**: opened by clicking a craft on an era page. It shows the crafting grid (or the
+  smithing table's template, base and addition) and the result with its count, for the
+  server's own recipe: vanilla or a plugin's, preferring the one keyed like the item. An
+  ingredient that accepts several items (any planks) shows the oak one and says "or similar".
+  The arrows or A / D step through the era's crafts.
 - **Treasury**: the vault page and the viewer's inventory side by side. Click moves a whole
   stack, right-click half. The leader's Access button opens **Vault access**, a list of
   citizens where clicking one grants or revokes withdrawals.

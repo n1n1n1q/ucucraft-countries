@@ -282,7 +282,7 @@ final class Fixture implements MenuData {
                 : view.requirements().stream().map(r -> new Requirement(r.text(), state == EraState.FUTURE ? 0 : 1,
                 state != EraState.FUTURE)).toList();
         String[] items = {"crossbow", "shield", "iron_door", "anvil", "blast_furnace", "chain", "lantern", "bell",
-                "netherite_upgrade_smithing_template", "spyglass", "compass", "clock", "minecart", "rail", "piston",
+                "netherite_sword", "spyglass", "compass", "clock", "minecart", "rail", "piston",
                 "observer", "hopper", "dropper", "dispenser", "comparator", "repeater", "target", "lectern", "loom",
                 "smithing_table", "grindstone", "stonecutter", "cartography_table"};
         List<EraUnlock> unlocks = new ArrayList<>();
@@ -290,7 +290,7 @@ final class Fixture implements MenuData {
         for (int i = 0; i < Math.min(count, items.length); i++) {
             String id = items[i];
             unlocks.add(new EraUnlock(IconRef.of("minecraft:" + id), Component.text(stress
-                    ? "A very long item name for " + id : id.replace('_', ' '))));
+                    ? "A very long item name for " + id : id.replace('_', ' ')), recipe(id)));
         }
         List<EraUnlock> ships = index == 3 || stress
                 ? List.of(new EraUnlock(IconRef.of("minecraft:oak_boat"), Component.text(stress ? "Ship of the Line of Battle" : "Smallship")))
@@ -399,5 +399,32 @@ final class Fixture implements MenuData {
     @Override
     public int mapPanRange() {
         return panRange;
+    }
+
+    /** Recipes for a few of the era items; the rest have none, as blocks that are only placed. */
+    static MenuData.Recipe recipe(String id) {
+        return switch (id) {
+            case "crossbow" -> craft(1, "stick", "iron_ingot", "stick", "string", "tripwire_hook", "string", null, "stick", null);
+            case "shield" -> craft(1, "oak_planks", "iron_ingot", "oak_planks", "oak_planks", "oak_planks", "oak_planks", null, "oak_planks", null);
+            case "iron_door" -> craft(3, "iron_ingot", "iron_ingot", null, "iron_ingot", "iron_ingot", null, "iron_ingot", "iron_ingot", null);
+            case "anvil" -> craft(1, "iron_block", "iron_block", "iron_block", null, "iron_ingot", null, "iron_ingot", "iron_ingot", "iron_ingot");
+            case "chain" -> craft(1, null, "iron_nugget", null, null, "iron_ingot", null, null, "iron_nugget", null);
+            case "lantern" -> craft(1, "iron_nugget", "iron_nugget", "iron_nugget", "iron_nugget", "torch", "iron_nugget", "iron_nugget", "iron_nugget", "iron_nugget");
+            case "netherite_sword" -> new MenuData.Recipe(MenuData.Recipe.Kind.SMITHING,
+                    List.of(slot("netherite_upgrade_smithing_template"), slot("diamond_sword"), slot("netherite_ingot")), 1);
+            default -> null;
+        };
+    }
+
+    private static MenuData.Recipe craft(int count, String... cells) {
+        List<EraUnlock> slots = new ArrayList<>();
+        for (String cell : cells) {
+            slots.add(cell == null ? null : slot(cell));
+        }
+        return new MenuData.Recipe(MenuData.Recipe.Kind.CRAFTING, slots, count);
+    }
+
+    private static EraUnlock slot(String id) {
+        return new EraUnlock(IconRef.of("minecraft:" + id), Component.text(id.replace('_', ' ')));
     }
 }

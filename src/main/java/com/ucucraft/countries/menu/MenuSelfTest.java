@@ -146,7 +146,18 @@ final class MenuSelfTest {
             screens.put("flag", c -> new FlagScreen(c, own));
             if (me.erasEnabled()) {
                 screens.put("progress", ProgressScreen::new);
-                screens.put("era", c -> new EraScreen(c, 0));
+                // Every era page, and the first and last of its crafts with the server's real recipes.
+                // eraDetail clamps an index past the ladder to the last era, so count from the first.
+                var first = context.data.eraDetail(viewer, 0);
+                for (int i = 0; first != null && i < first.count(); i++) {
+                    int era = i;
+                    screens.put("era " + (i + 1), c -> new EraScreen(c, era));
+                    int crafts = com.ucucraft.countries.menu.screen.RecipeScreen.crafts(context.data.eraDetail(viewer, i)).size();
+                    if (crafts > 0) {
+                        screens.put("era " + (i + 1) + " recipe 1 of " + crafts, c -> new com.ucucraft.countries.menu.screen.RecipeScreen(c, era, 0));
+                        screens.put("era " + (i + 1) + " recipe " + crafts, c -> new com.ucucraft.countries.menu.screen.RecipeScreen(c, era, crafts - 1));
+                    }
+                }
             }
             if (me.pathsEnabled()) {
                 screens.put("paths", PathsScreen::new);

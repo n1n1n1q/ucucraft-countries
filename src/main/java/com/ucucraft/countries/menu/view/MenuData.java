@@ -76,7 +76,22 @@ public interface MenuData {
     enum EraState { PAST, CURRENT, NEXT, FUTURE }
 
     /** Something an era unlocks: an item that becomes craftable and usable, or a ship. */
-    record EraUnlock(IconRef icon, Component name) {
+    /** An item, ship or perk an era brings; recipe is how to craft it, or null when it has none. */
+    record EraUnlock(IconRef icon, Component name, Recipe recipe) {
+        public EraUnlock(IconRef icon, Component name) {
+            this(icon, name, null);
+        }
+    }
+
+    /**
+     * How an era's item is made.
+     *
+     * @param slots for CRAFTING the nine cells of the grid row by row, for SMITHING the template,
+     *              base and addition; null marks an empty cell
+     * @param count how many one craft makes
+     */
+    record Recipe(Kind kind, List<EraUnlock> slots, int count) {
+        public enum Kind { CRAFTING, SMITHING }
     }
 
     /**
