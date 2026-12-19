@@ -52,3 +52,15 @@ No known bugs. Recent fixes covered menu icons facing the viewer, banners and he
 - [ ] `/country ui size` and leaving a menu by walking, taking damage or teleporting
 - [ ] `/country admin uitest` finds no leftovers after switching to `/climate` and back
 - [ ] A player who declines the pack gets a clear message
+
+### Era crafts and recipe pages in a real client · #10
+
+**Kind:** Needs testing · **Environment:** live or scratch server with the menu pack loading, real client, English and Ukrainian
+
+`/country admin uitest` on a local server drew every era page and the first and last recipe of each from the real recipes (3 to 14 crafts per era) without visual errors. The menu itself was not seen: the local test client could not download the pack through the proxy.
+
+- [ ] Craft icons on an era page show the item and, on hover, its name and "Click for the recipe"
+- [ ] Clicking a craft opens its recipe; A / D and the arrows step through the era's crafts; sneak goes back
+- [ ] Grids look right for a shaped recipe, a shapeless one, one that makes several (iron door × 3) and a smithing one (netherite gear)
+- [ ] Ingredient names show in the client's language, with "or similar" / "чи подібне" for planks and the like
+- [ ] Era 8's name and the Shadows path name are hard to read (uitest: contrast below 3); pick lighter colours in `eras.yml` and `paths.yml` if players agree
