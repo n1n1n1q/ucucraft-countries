@@ -68,6 +68,14 @@ public interface CountriesAPI {
     /** Id of the player's rating tier, such as {@code neutral} or {@code hostile}. */
     String getRatingTier(UUID playerId);
 
+    /**
+     * Colour of the player's rating tier, as written in config.yml: a colour name such as
+     * {@code dark_red} or a {@code #hex} value. Null in builds before this method.
+     */
+    default String getRatingColor(UUID playerId) {
+        return null;
+    }
+
     /** The country's rating: the average of its members'. 0 for an unknown country. */
     double getCountryRating(UUID countryId);
 

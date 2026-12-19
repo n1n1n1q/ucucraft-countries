@@ -102,6 +102,11 @@ public final class CountriesAPIImpl implements CountriesAPI {
     }
 
     @Override
+    public String getRatingColor(UUID playerId) {
+        return services.ratings.tier(playerId).color();
+    }
+
+    @Override
     public double getCountryRating(UUID countryId) {
         Country country = services.countries.getById(countryId);
         return country != null ? services.ratings.country(country) : 0;

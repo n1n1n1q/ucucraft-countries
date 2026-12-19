@@ -236,6 +236,7 @@ Relation relation = api.getRelation(attacker, victim); // SELF / ALLY / WAR / NE
 
 double rating = api.getRating(player.getUniqueId());   // 0..100
 String tier = api.getRatingTier(player.getUniqueId()); // hostile .. revered
+String colour = api.getRatingColor(player.getUniqueId()); // dark_red, gray, #hex ...
 String state = api.getRaidState(countryId);            // open / closed / grace / shield
 boolean away = api.isAfk(player);
 
